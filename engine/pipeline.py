@@ -8,7 +8,7 @@ from rapidfuzz import fuzz
 from . import editor
 from .config import load_engine_config, settings
 from .db import DB
-from .images import find_photo
+from .images import Subject, find_photo
 from .instagram import Instagram
 from .crosspost import channel_texts, fan_out
 from .render import build_pages, make_story, render
@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 MIN_SOURCE_CHARS = 600  # below this we cannot fact-check, so we skip the story
 MAX_DRAFTS = 3     # LLM-costly attempts per run
 MAX_SCAN = 10      # stories looked at per run (blocked ones are free)
+IMAGE_WINDOW_DAYS = 30   # a photo is never reused inside this window
+TIRED_SUBJECTS = 4       # subjects that fronted the last N posts go to the back of the photo queue
 
 
 def _priority_pillar(mix: dict, counts: dict) -> str:
@@ -33,20 +35,44 @@ def _tags(draft: dict, cfg: dict) -> list[str]:
         if len(t) > 1 and t.lower() not in seen:
             seen.add(t.lower())
             tags.append(t)
-    return tags[:6]
+    return tags[:5]  # Instagram recommends 3 to 5 specific tags
 
 
 def _caption(draft: dict, cfg: dict, source_name: str, credit: str) -> str:
     tags = _tags(draft, cfg)
     headline = draft.get("caption_headline") or f"{draft['cover_title']}: {draft['cover_subtitle']}"
     parts = [
-        headline,
-        draft.get("caption_body", ""),
+        editor.plain(headline),
+        editor.plain(draft.get("caption_body", "")),
         cfg["cta_line"],
-        f"Source: {source_name}" + (f"\n{credit}" if credit else ""),
         " ".join(tags),
     ]
     return editor.kill_dashes("\n\n".join(p for p in parts if p))[:2200]
+
+
+def performance_summary(recent: list[dict], days: int = 14) -> dict:
+    """Best and worst recent posts by a simple reach score, for the editor to learn from."""
+    cutoff = datetime.now(timezone.utc).timestamp() - days * 86400
+    scored = []
+    for r in recent:
+        m = dict(r.get("metrics") or {})
+        if not m:
+            continue
+        m.setdefault("views", m.get("reach", 0))
+        try:
+            ts = datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).timestamp()
+        except Exception:
+            ts = 0
+        if ts < cutoff:
+            continue
+        # Shares and saves are what Instagram rewards most, so they count far more than a view.
+        score = m.get("views", 0) + 10 * m.get("shares", 0) + 8 * m.get("saved", 0) + 3 * m.get("comments", 0)
+        scored.append((score, r["story_title"], m))
+    if len(scored) < 4:
+        return {}
+    scored.sort(key=lambda x: x[0], reverse=True)
+    fmt = lambda x: f"{x[1]} (views {x[2].get('views', 0)}, shares {x[2].get('shares', 0)}, saves {x[2].get('saved', 0)})"
+    return {"top": [fmt(x) for x in scored[:5]], "worst": [fmt(x) for x in scored[-3:]]}
 
 
 def run(dry_run: bool | None = None) -> dict:
@@ -83,8 +109,13 @@ def run(dry_run: bool | None = None) -> dict:
         return {"status": "no_candidates"}
 
     # 2. pick
+    recent = db.recent_payloads(IMAGE_WINDOW_DAYS)
+    used_images = {(r.get("payload") or {}).get("image_key") for r in recent} - {None, ""}
+    recent_subjects = [(r.get("payload") or {}).get("entity_query", "") for r in recent[:8]]
+    tired = {s for s in recent_subjects[:TIRED_SUBJECTS] if s}
     priority = _priority_pillar(cfg["mix"], db.pillar_counts_today())
-    ranked = editor.select(candidates, posted_titles[-40:], priority)
+    ranked = editor.select(candidates, posted_titles[-40:], priority, [s for s in recent_subjects if s],
+                           performance_summary(recent))
     market = market_snapshot()
 
     # 3. write + check, falling back down the ranking
@@ -118,8 +149,15 @@ def run(dry_run: bool | None = None) -> dict:
             continue
 
         # 4. photo + render
-        photo = find_photo(draft.get("entity_query", ""), draft.get("scene_query", ""), draft.get("entity_type", "other"), draft.get("entity_context", ""))
-        pages = build_pages(draft, photo, cfg["brand"], story.source)
+        subjects = [
+            Subject(draft.get("entity_query", ""), draft.get("entity_type", "other"), draft.get("entity_context", "")),
+            Subject(draft.get("alt_entity_query", ""), draft.get("alt_entity_type", "other"), draft.get("alt_entity_context", "")),
+        ]
+        photo = find_photo(subjects, draft.get("scene_query", ""), used_images, tired)
+        if photo:
+            draft["image_key"] = photo.key
+        ctas = [tuple(c) for c in cfg.get("cta_slides", [])] or None
+        pages = build_pages(draft, photo, cfg["brand"], story.source, ctas=ctas)
         out_dir = settings.out_dir / run_id
         files = render(pages, out_dir)
         caption = _caption(draft, cfg, story.source, photo.credit if photo else "")

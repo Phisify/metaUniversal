@@ -243,14 +243,15 @@ class LinkedIn:
 
 # ---------------------------------------------------------------- fan-out
 def channel_texts(draft: dict, tags: list[str], source_name: str) -> dict:
-    headline = draft.get("caption_headline") or f"{draft['cover_title']}: {draft['cover_subtitle']}"
-    body = draft.get("caption_body", "")
-    src = f"Source: {source_name}"
+    from .editor import plain
+
+    headline = plain(draft.get("caption_headline") or f"{draft['cover_title']}: {draft['cover_subtitle']}")
+    body = plain(draft.get("caption_body", ""))
     return {
         "headline": headline,
-        "threads": fit([headline, body, src, short_tags(tags, 1)], 500),
-        "x": fit([headline, src, short_tags(tags, 2)], settings.x_max_chars),
-        "linkedin": fit([headline, body, src, short_tags(tags, 4)], 3000),
+        "threads": fit([headline, body, short_tags(tags, 1)], 500),
+        "x": fit([headline, short_tags(tags, 2)], settings.x_max_chars),
+        "linkedin": fit([headline, body, short_tags(tags, 4)], 3000),
     }
 
 

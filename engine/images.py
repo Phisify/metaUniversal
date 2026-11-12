@@ -3,11 +3,12 @@
 Order: Wikimedia Commons (named people, companies, places, CC/PD only)
        -> Pixabay (generic scenes, free commercial licence)
        -> no photo (template falls back to a branded gradient).
-Every photo carries a credit line that goes into the caption and onto the cover.
+Only photos that need no attribution are used (public domain, CC0, Pixabay), so posts carry no credit line.
 """
 import base64
 import io
 import logging
+import random
 import re
 from dataclasses import dataclass
 
@@ -19,7 +20,8 @@ from .sources import strip_html
 
 log = logging.getLogger(__name__)
 
-ALLOWED_LICENCES = ("cc0", "public domain", "pd", "cc by")  # "cc by" also covers CC BY-SA
+# Only licences that need no credit. CC BY / BY-SA would legally require an on-post credit, which we no longer show.
+ALLOWED_LICENCES = ("cc0", "public domain", "pd")
 STOPWORDS = {"the", "and", "of", "for", "inc", "ltd", "group", "company", "corp"}
 MAX_VISION_CHECKS = 3
 
@@ -58,6 +60,7 @@ class Photo:
     data: bytes  # normalised JPEG
     credit: str
     source: str
+    key: str = ""  # stable id (wm:<pageid> / px:<id>) so the same photo is never reused within the window
 
 
 def _normalise(raw: bytes) -> bytes:
@@ -82,7 +85,8 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
-def wikimedia(query: str, entity_type: str = "other", context: str = "") -> Photo | None:
+def wikimedia(query: str, entity_type: str = "other", context: str = "", used: set | None = None) -> Photo | None:
+    used = used or set()
     if not query:
         return None
     is_person = entity_type == "person"
@@ -103,7 +107,7 @@ def wikimedia(query: str, entity_type: str = "other", context: str = "") -> Phot
                 "generator": "search",
                 "gsrsearch": f"{query} filetype:bitmap",
                 "gsrnamespace": 6,
-                "gsrlimit": 12,
+                "gsrlimit": 40,  # dig deep so popular faces have many unused photos to choose from
                 "prop": "imageinfo",
                 "iiprop": "url|size|mime|extmetadata",
                 "iiurlwidth": 1600,
@@ -120,6 +124,9 @@ def wikimedia(query: str, entity_type: str = "other", context: str = "") -> Phot
     for page in pages:
         if checks >= MAX_VISION_CHECKS:
             break
+        key = f"wm:{page.get('pageid') or page.get('title')}"
+        if key in used:
+            continue
         title = page.get("title", "").lower()
         title_words = set(_words(title))
         if is_person:
@@ -132,7 +139,8 @@ def wikimedia(query: str, entity_type: str = "other", context: str = "") -> Phot
             continue
         meta = info.get("extmetadata", {})
         licence = meta.get("LicenseShortName", {}).get("value", "")
-        if not licence.lower().startswith(ALLOWED_LICENCES):
+        no_credit_needed = meta.get("AttributionRequired", {}).get("value", "").lower() == "false"
+        if not (licence.lower().startswith(ALLOWED_LICENCES) or no_credit_needed):
             continue
         if is_person and context_words:
             # Same name, different person (a politician vs a footballer) is the main risk. The title,
@@ -154,13 +162,14 @@ def wikimedia(query: str, entity_type: str = "other", context: str = "") -> Phot
             continue
         artist = strip_html(meta.get("Artist", {}).get("value", "")) or "Unknown"
         credit = f"Photo: {artist[:60]} / Wikimedia Commons, {licence}"
-        return Photo(data, credit, "wikimedia")
+        return Photo(data, credit, "wikimedia", key)
     return None
 
 
-def pixabay(query: str) -> Photo | None:
+def pixabay(query: str, used: set | None = None) -> Photo | None:
     """Pixabay Content License: free commercial use, no attribution required (we credit anyway).
     Their API terms forbid hotlinking, so we download and re-host, which is what we do."""
+    used = used or set()
     if not query or not settings.pixabay_api_key:
         return None
     try:
@@ -173,7 +182,7 @@ def pixabay(query: str) -> Photo | None:
                 "orientation": "vertical",
                 "safesearch": "true",
                 "min_width": 1080,
-                "per_page": 5,
+                "per_page": 30,
             },
             headers={"User-Agent": USER_AGENT},
             timeout=20,
@@ -182,14 +191,43 @@ def pixabay(query: str) -> Photo | None:
     except Exception as e:
         log.warning("pixabay search failed: %s", e)
         return None
-    for h in hits:
+    fresh = [h for h in hits if f"px:{h.get('id')}" not in used]
+    # Pick from the top results at random so the same scene query doesn't always return the same picture.
+    random.shuffle(top := fresh[:12])
+    for h in top + fresh[12:]:
         raw = _download(h.get("largeImageURL", ""))
         if raw:
-            return Photo(_normalise(raw), f"Photo: {h.get('user', 'Pixabay')} / Pixabay", "pixabay")
+            return Photo(_normalise(raw), f"Photo: {h.get('user', 'Pixabay')} / Pixabay", "pixabay", f"px:{h.get('id')}")
     return None
 
 
-def find_photo(entity_query: str, scene_query: str, entity_type: str = "other", context: str = "") -> Photo | None:
-    photo = wikimedia(entity_query, entity_type, context) or pixabay(scene_query)
-    log.info("cover photo: %s", photo.source if photo else "none, using gradient")
+@dataclass
+class Subject:
+    query: str
+    type: str = "other"
+    context: str = ""
+
+
+def find_photo(
+    subjects: list[Subject],
+    scene_query: str,
+    used: set | None = None,
+    tired: set | None = None,
+) -> Photo | None:
+    """Try each named subject, then a stock scene, skipping any photo used recently.
+
+    `tired` holds subjects that fronted recent posts. They go to the back of the queue,
+    so the feed doesn't show the same face several times in a row.
+    """
+    used = used or set()
+    tired = {t.lower() for t in (tired or set())}
+    subjects = [s for s in subjects if s.query]
+    subjects.sort(key=lambda s: s.query.lower() in tired)  # fresh subjects first, stable order otherwise
+    for subj in subjects:
+        photo = wikimedia(subj.query, subj.type, subj.context, used)
+        if photo:
+            log.info("cover photo: wikimedia %s for %r", photo.key, subj.query)
+            return photo
+    photo = pixabay(scene_query, used)
+    log.info("cover photo: %s", f"pixabay {photo.key}" if photo else "none, using gradient")
     return photo
