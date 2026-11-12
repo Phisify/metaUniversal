@@ -28,13 +28,33 @@ def sanitize(obj):
     return obj
 
 
-def select(candidates: list[Story], recent_titles: list[str], priority_pillar: str) -> list[int]:
+HIGHLIGHT = re.compile(r"\*\*(.+?)\*\*")
+SLIDE_TYPES = ("stat", "quote", "points", "text")
+
+
+def plain(text: str) -> str:
+    """Strip the **highlight** markup."""
+    return HIGHLIGHT.sub(r"\1", text or "").replace("**", "")
+
+
+def select(
+    candidates: list[Story],
+    recent_titles: list[str],
+    priority_pillar: str,
+    recent_subjects: list[str] | None = None,
+    performance: dict | None = None,
+) -> list[int]:
     listing = [
         {"index": i, "title": s.title, "source": s.source, "pillar": s.pillar, "summary": s.summary[:280]}
         for i, s in enumerate(candidates)
     ]
+    performance = performance or {}
     user = (
         f"PRIORITY PILLAR: {priority_pillar}\n\n"
+        f"RECENT SUBJECTS (newest first):\n{json.dumps(recent_subjects or [], ensure_ascii=False)}\n\n"
+        f"WHAT PERFORMED (last 14 days):\n"
+        f"top: {json.dumps(performance.get('top', []), ensure_ascii=False)}\n"
+        f"worst: {json.dumps(performance.get('worst', []), ensure_ascii=False)}\n\n"
         f"RECENTLY POSTED:\n{json.dumps(recent_titles, ensure_ascii=False)}\n\n"
         f"CANDIDATES:\n{json.dumps(listing, ensure_ascii=False)}"
     )
@@ -55,10 +75,29 @@ def write(story: Story, article_text: str, market: dict, themes: list[str]) -> d
     return _tidy(draft, themes)
 
 
+def _tidy_slide(s: dict) -> dict | None:
+    if not isinstance(s, dict):
+        return None
+    kind = s.get("type") or ("text" if s.get("heading") else "")
+    if kind == "stat" and s.get("number") and s.get("label"):
+        return {"type": "stat", "number": s["number"], "label": s["label"], "body": s.get("body", "")}
+    if kind == "quote" and s.get("quote") and s.get("speaker"):
+        return {"type": "quote", "quote": s["quote"].strip('"\u201c\u201d '), "speaker": s["speaker"], "role": s.get("role", "")}
+    if kind == "points" and s.get("heading") and len([p for p in s.get("points", []) if p]) >= 2:
+        return {"type": "points", "heading": s["heading"], "points": [p for p in s["points"] if p][:3]}
+    if kind == "text" and s.get("heading") and s.get("body"):
+        return {"type": "text", "heading": s["heading"], "body": s["body"]}
+    return None
+
+
 def _tidy(draft: dict, themes: list[str]) -> dict:
     if draft.get("theme") not in themes:
         draft["theme"] = ""
-    draft["slides"] = [s for s in draft.get("slides", []) if s.get("heading") and s.get("body")][:4]
+    if draft.get("kicker", "").upper() not in prompts.KICKERS:
+        draft["kicker"] = ""
+    draft["kicker"] = draft.get("kicker", "").upper()
+    draft["tldr"] = [t for t in draft.get("tldr", []) if isinstance(t, str) and t.strip()][:3]
+    draft["slides"] = [x for x in (_tidy_slide(s) for s in draft.get("slides", [])) if x][:3]
     return draft
 
 
@@ -70,20 +109,49 @@ def revise(draft: dict, issues: list[str], article_text: str, market: dict, them
         f"DRAFT:\n{json.dumps(draft, ensure_ascii=False, indent=1)}"
     )
     fixed = sanitize(complete_json(prompts.REVISE_SYSTEM, user, max_tokens=2500))
-    for key in ("entity_query", "entity_type", "entity_context", "scene_query", "pillar"):
+    for key in ("entity_query", "entity_type", "entity_context", "alt_entity_query", "alt_entity_type",
+                "alt_entity_context", "scene_query", "pillar"):
         fixed.setdefault(key, draft.get(key, ""))
     return _tidy(fixed, themes)
 
 
-def check(draft: dict, article_text: str, market: dict) -> tuple[bool, list[str]]:
-    # Hard checks first: cheap and deterministic.
+def _norm(text: str) -> str:
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _numbers(text: str) -> list[str]:
+    return re.findall(r"\d+(?:[.,]\d+)?", text)
+
+
+def hard_issues(draft: dict, article_text: str, market: dict) -> list[str]:
+    """Cheap, deterministic checks that run before (and catch things the model might miss in) the LLM check."""
     issues = []
     if not draft.get("cover_title") or not draft.get("cover_subtitle"):
         issues.append("missing cover text")
-    if len(draft.get("slides", [])) < 3:
-        issues.append("fewer than 3 slides")
     if len(draft.get("cover_subtitle", "").split()) > 16:
-        issues.append("subtitle too long")
+        issues.append("cover_subtitle is longer than 16 words")
+    if len(draft.get("tldr", [])) != 3:
+        issues.append("tldr must have exactly 3 bullets")
+    slides = draft.get("slides", [])
+    if not 2 <= len(slides) <= 3:
+        issues.append("need 2 or 3 body slides")
+    elif len({s["type"] for s in slides}) < 2:
+        issues.append("body slides must use at least 2 different types")
+    source = _norm(article_text)
+    source_digits = source.replace(",", "") + " " + json.dumps(market)
+    for s in slides:
+        if s["type"] == "quote" and _norm(plain(s["quote"])) not in source:
+            issues.append(f'quote slide is not word for word in the source: "{plain(s["quote"])[:80]}". Make it a text slide.')
+        if s["type"] == "stat":
+            missing = [n for n in _numbers(plain(s["number"])) if n.replace(",", "") not in source_digits]
+            if missing:
+                issues.append(f'stat slide number {s["number"]} is not in the source')
+    return issues
+
+
+def check(draft: dict, article_text: str, market: dict) -> tuple[bool, list[str]]:
+    issues = hard_issues(draft, article_text, market)
     if issues:
         return False, issues
 

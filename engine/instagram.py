@@ -75,6 +75,31 @@ class Instagram:
         log.info("published story %s", media_id)
         return media_id
 
+    METRICS = ("views", "reach", "likes", "comments", "shares", "saved", "total_interactions")
+
+    def media_insights(self, media_id: str) -> dict:
+        """Needs the instagram_business_manage_insights permission on the token."""
+        try:
+            rows = self._call("GET", f"{media_id}/insights", metric=",".join(self.METRICS)).get("data", [])
+        except IGError as e:
+            if "permission" in str(e).lower():
+                raise
+            # One unsupported metric fails the whole request, so fall back to asking one at a time.
+            rows = []
+            for m in self.METRICS:
+                try:
+                    rows += self._call("GET", f"{media_id}/insights", metric=m).get("data", [])
+                except IGError:
+                    pass
+        out = {}
+        for row in rows:
+            value = (row.get("total_value") or {}).get("value")
+            if value is None and row.get("values"):
+                value = row["values"][0].get("value")
+            if isinstance(value, (int, float)):
+                out[row["name"]] = value
+        return out
+
     def refresh_token(self) -> None:
         """Long-lived tokens last 60 days. Refreshing weekly keeps the engine alive indefinitely."""
         r = requests.get(

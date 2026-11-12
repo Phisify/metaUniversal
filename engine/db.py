@@ -37,6 +37,32 @@ class DB:
         )
         return res.data or []
 
+    def recent_payloads(self, days: int, limit: int = 200) -> list[dict]:
+        """Posted rows with their payload (and metrics if the column exists), newest first."""
+        if not self.live:
+            return []
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        for cols in ("story_title,ig_media_id,created_at,payload,metrics", "story_title,ig_media_id,created_at,payload"):
+            try:
+                res = (
+                    self.sb.table("posts").select(cols).eq("status", "posted").gte("created_at", since)
+                    .order("created_at", desc=True).limit(limit).execute()
+                )
+                return res.data or []
+            except Exception as e:
+                log.info("recent_payloads with %s failed: %s", cols, e)
+        return []
+
+    def set_metrics(self, ig_media_id: str, metrics: dict) -> bool:
+        if not self.live:
+            return False
+        try:
+            self.sb.table("posts").update({"metrics": metrics}).eq("ig_media_id", ig_media_id).execute()
+            return True
+        except Exception as e:
+            log.error("saving metrics failed (run the schema.sql migration?): %s", e)
+            return False
+
     def pillar_counts_today(self) -> dict:
         if not self.live:
             return {}

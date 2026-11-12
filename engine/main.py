@@ -47,6 +47,46 @@ def safe_refresh():
             log.exception("%s token refresh failed", name)
 
 
+def collect_metrics():
+    """Pull views, reach, saves and shares for posts from the last 7 days into Supabase."""
+    from datetime import datetime, timezone
+
+    db = DB()
+    ig = Instagram(db)
+    now = datetime.now(timezone.utc)
+    done = 0
+    for row in db.recent_payloads(7):
+        media_id = row.get("ig_media_id")
+        if not media_id:
+            continue
+        try:
+            age_h = (now - datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))).total_seconds() / 3600
+        except Exception:
+            age_h = 99
+        if age_h < 2:  # too early for meaningful numbers
+            continue
+        try:
+            metrics = ig.media_insights(media_id)
+        except Exception as e:
+            if "permission" in str(e).lower() or "(#10)" in str(e) or "(#200)" in str(e):
+                log.warning("insights need the instagram_business_manage_insights permission; skipping until it is added")
+                return
+            log.info("insights failed for %s: %s", media_id, e)
+            continue
+        metrics["checked_at"] = now.isoformat()
+        metrics["age_hours"] = round(age_h, 1)
+        if db.set_metrics(media_id, metrics):
+            done += 1
+    log.info("metrics updated for %d posts", done)
+
+
+def safe_metrics():
+    try:
+        collect_metrics()
+    except Exception:
+        log.exception("metrics collection crashed")
+
+
 def schedule():
     sched = BlockingScheduler(timezone=settings.timezone)
     for t in settings.post_times:
@@ -54,13 +94,14 @@ def schedule():
         sched.add_job(safe_run, CronTrigger(hour=int(hour), minute=int(minute), timezone=settings.timezone),
                       misfire_grace_time=1800, coalesce=True, max_instances=1)
     sched.add_job(safe_refresh, CronTrigger(day_of_week="mon", hour=3, minute=10, timezone=settings.timezone))
+    sched.add_job(safe_metrics, CronTrigger(hour="*/6", minute=40, timezone=settings.timezone), coalesce=True, max_instances=1)
     log.info("scheduler up: posts at %s %s, dry_run=%s", settings.post_times, settings.timezone, settings.dry_run)
     sched.start()
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["run", "schedule", "refresh-token", "pause", "resume"])
+    parser.add_argument("command", choices=["run", "schedule", "refresh-token", "pause", "resume", "metrics"])
     parser.add_argument("--dry", action="store_true")
     args = parser.parse_args()
 
@@ -70,6 +111,8 @@ def main():
         schedule()
     elif args.command == "refresh-token":
         safe_refresh()
+    elif args.command == "metrics":
+        collect_metrics()
     elif args.command in ("pause", "resume"):
         DB().set_setting("paused", "true" if args.command == "pause" else "false")
         print(f"engine {args.command}d")

@@ -32,3 +32,6 @@ on conflict (id) do nothing;
 
 -- v2: cross-posting results per channel (safe to run on an existing database)
 alter table posts add column if not exists channels jsonb;
+
+-- v3: per-post Instagram metrics (views, reach, saves, shares) for the learning loop
+alter table posts add column if not exists metrics jsonb;

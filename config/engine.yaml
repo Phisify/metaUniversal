@@ -25,6 +25,13 @@ webinar_themes:
 
 cta_line: "Free Web3 masterclass every week. Link in bio."
 
+# Last-slide call to action, rotated per post. Saves and shares are what Instagram rewards most.
+cta_slides:
+  - ["Save this for later.", "Send it to the friend who still says crypto is a scam."]
+  - ["Send this to your group chat.", "Follow @phisify for the stories that move money."]
+  - ["Save this post.", "We break down one story like this every few hours."]
+  - ["Share this with someone who trades.", "Then follow so you catch the next one."]
+
 hashtags_always: ["#crypto", "#web3"]
 
 feeds:
