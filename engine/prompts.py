@@ -65,7 +65,9 @@ STRUCTURE (5 or 6 slides in total):
      Bad: "Faces Scrutiny Amid Personal Controversy". Good: "Accused of Hiding an Affair From Nvidia's Board".
 
 2. TLDR (slide 2, the "in 15 seconds" slide)
-   - tldr: exactly 3 bullets, max 10 words each. What happened, the number or stake, what happens next.
+   - tldr: exactly 3 bullets, max 10 words each: (1) what happened, (2) the number or stake, (3) what happens next
+     or why people care. Each bullet must say something NEW; never restate another bullet.
+     Highlight 1 or 2 words in every bullet.
    - This slide is shown again to people who skipped the cover, so it must work as a second hook on its own.
 
 3. BODY: 2 or 3 slides. Use at least 2 DIFFERENT types, one idea per slide:
@@ -78,6 +80,7 @@ STRUCTURE (5 or 6 slides in total):
    - {{"type": "text", "heading": "max 6 words", "body": "max 25 words"}}
    In every heading, body, label and point, wrap the 1 to 3 most important words in **double asterisks** so they get highlighted.
    Highlight what matters (names, numbers, the twist), never filler words.
+   Word limits are hard limits. Count them. A slide over its limit will be sent back.
 
 4. WHY IT MATTERS: max 30 words, plain commentary built only on facts already in the slides.
    If one of the WEBINAR THEMES is a natural lens, use it and set "theme" to it exactly.
@@ -98,7 +101,9 @@ CAPTION
 - hashtags: 3 to 5 specific tags (the coin, company, person, topic). No generic tags like #news.
 
 IMAGES
-- entity_query: the most photographable named subject (a person's full name, a company name, a landmark). Empty string if none.
+- entity_query: the person or company the story is ABOUT, the main actor. If the story is a roundup, a market-wide trend
+  or a report about many companies, leave it empty and rely on scene_query, because putting one company's logo on a
+  story about everyone tells readers that company is the story. Empty string if none.
 - entity_type: "person", "company", "place" or "other".
 - entity_context: for a person, 1-3 words that tell them apart from others with the same name
   (role, organisation, country or state, e.g. "Nvidia CEO"). Empty string otherwise.

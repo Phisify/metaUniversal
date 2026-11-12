@@ -124,9 +124,41 @@ def _numbers(text: str) -> list[str]:
     return re.findall(r"\d+(?:[.,]\d+)?", text)
 
 
+# Word limits per field. A little headroom over the prompt's numbers, so only real overruns get sent back.
+LIMITS = {"tldr": 12, "heading": 7, "body": 30, "label": 10, "stat_body": 22, "point": 12, "quote": 28, "why": 35}
+
+
+def _words(text: str) -> int:
+    return len(plain(text).split())
+
+
+def length_issues(draft: dict) -> list[str]:
+    issues = []
+    for i, t in enumerate(draft.get("tldr", []), 1):
+        if _words(t) > LIMITS["tldr"]:
+            issues.append(f"tldr bullet {i} has {_words(t)} words, cut it to {LIMITS['tldr'] - 2} or fewer")
+    for n, s in enumerate(draft.get("slides", []), 1):
+        checks = {
+            "stat": [("label", "label"), ("body", "stat_body")],
+            "quote": [("quote", "quote")],
+            "points": [("heading", "heading")],
+            "text": [("heading", "heading"), ("body", "body")],
+        }[s["type"]]
+        for field, limit in checks:
+            if _words(s.get(field, "")) > LIMITS[limit]:
+                issues.append(f"body slide {n} ({s['type']}) {field} has {_words(s[field])} words, "
+                              f"cut it to {LIMITS[limit] - 5} or fewer")
+        for pt in s.get("points", []):
+            if _words(pt) > LIMITS["point"]:
+                issues.append(f"body slide {n} point '{plain(pt)[:40]}...' is too long, max 10 words")
+    if _words(draft.get("why_it_matters", "")) > LIMITS["why"]:
+        issues.append(f"why_it_matters has {_words(draft['why_it_matters'])} words, cut it to 30 or fewer")
+    return issues
+
+
 def hard_issues(draft: dict, article_text: str, market: dict) -> list[str]:
     """Cheap, deterministic checks that run before (and catch things the model might miss in) the LLM check."""
-    issues = []
+    issues = length_issues(draft)
     if not draft.get("cover_title") or not draft.get("cover_subtitle"):
         issues.append("missing cover text")
     if len(draft.get("cover_subtitle", "").split()) > 16:
