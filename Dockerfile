@@ -6,7 +6,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt \
  && playwright install --with-deps chromium \
- && apt-get update && apt-get install -y --no-install-recommends fonts-inter && rm -rf /var/lib/apt/lists/*
+ && apt-get update && apt-get install -y --no-install-recommends fonts-inter ffmpeg && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 CMD ["python", "-m", "engine.main", "schedule"]

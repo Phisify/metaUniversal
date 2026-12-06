@@ -55,6 +55,8 @@ def performance_summary(recent: list[dict], days: int = 14) -> dict:
     cutoff = datetime.now(timezone.utc).timestamp() - days * 86400
     scored = []
     for r in recent:
+        if (r.get("payload") or {}).get("branch") == "event":
+            continue
         m = dict(r.get("metrics") or {})
         if not m:
             continue

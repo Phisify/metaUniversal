@@ -1,4 +1,5 @@
 """Instagram API with Instagram Login: carousel publishing and token refresh."""
+import json
 import logging
 import time
 
@@ -53,19 +54,33 @@ class Instagram:
             time.sleep(3)
         raise IGError(f"container {container_id} not ready after {timeout_s}s")
 
-    def publish_carousel(self, image_urls: list[str], caption: str) -> str:
+    def _create(self, params: dict, collaborators: list[str] | None) -> str:
+        """Create a media container; if the API refuses collaborators, retry without them."""
+        if collaborators:
+            try:
+                return self._call("POST", f"{self.uid}/media", **params, collaborators=json.dumps(collaborators))["id"]
+            except IGError as e:
+                log.warning("collaborators refused (%s), posting without them", e)
+        return self._call("POST", f"{self.uid}/media", **params)["id"]
+
+    def publish_carousel(self, image_urls: list[str], caption: str, collaborators: list[str] | None = None) -> str:
         children = []
         for url in image_urls:
             cid = self._call("POST", f"{self.uid}/media", image_url=url, is_carousel_item="true")["id"]
             children.append(cid)
         for cid in children:
             self._wait_ready(cid)
-        parent = self._call(
-            "POST", f"{self.uid}/media", media_type="CAROUSEL", children=",".join(children), caption=caption
-        )["id"]
+        parent = self._create({"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption}, collaborators)
         self._wait_ready(parent)
         media_id = self._call("POST", f"{self.uid}/media_publish", creation_id=parent)["id"]
         log.info("published carousel %s", media_id)
+        return media_id
+
+    def publish_image(self, image_url: str, caption: str, collaborators: list[str] | None = None) -> str:
+        cid = self._create({"image_url": image_url, "caption": caption}, collaborators)
+        self._wait_ready(cid)
+        media_id = self._call("POST", f"{self.uid}/media_publish", creation_id=cid)["id"]
+        log.info("published image %s", media_id)
         return media_id
 
     def publish_story(self, image_url: str) -> str:

@@ -1,0 +1,94 @@
+# Event promo branch. Every fact the posts are allowed to state lives here.
+# The checker rejects any number, price or date in a post that isn't in this file.
+# Edit freely: changes apply on the next run, no rebuild needed.
+
+enabled: true
+campaign_start: "2026-12-06T00:00"   # the main story is spread from here to the end of the last phase
+post_times: ["12:15", "18:45"]     # Europe/London. Runs alongside the news engine.
+photo_dir: event_photos            # drop new photos (jpg/png) here; they're used from the next run
+handle: "@phisify"
+display_name: "Phisify Events"
+collaborators: []                  # Instagram usernames, e.g. ["vostretti", "chris.handle"]. They must accept the invite.
+channels: [ig_story, threads, x, linkedin]
+
+facts:
+  name: "The Labyrinth"
+  tagline: "Mayfair Poker Night"
+  presented_by: "Phisify Events x Vostretti"
+  theme: "a labyrinth-themed night: magician, tarot, cards"
+  date: "Tuesday 15 December 2026"
+  date_short: "15.12"
+  time: "7pm to 11pm"
+  area: "Park Lane, Mayfair"
+  venue: "The Park Lane Club"
+  format: "poker tournament run by the venue's dealers and tournament director. Chips have no cash value."
+  prize: "a one-of-one piece made by Vostretti for the winner"
+  includes: "every ticket includes a welcome drink, canapes and the after-party"
+  after_party: "The World Is Yours by Vostretti"
+  dress_code: ""                   # leave empty and posts won't mention one
+  link: "events.phisify.com"
+  age: "18+"
+  tickets:
+    - "Lounge ticket: £85"
+    - "Player seat: £250, rising to £300 and then £350 every 15 seats sold"
+    - "Premium private table with dinner before: £1,500"
+  deadlines:
+    - "Player seats close 9 December"
+    - "Lounge tickets available until the night, 15 December"
+
+phases:
+  - name: ticket_push
+    until: "2026-12-09T23:59"
+    goal: "Sell player seats before they close on 9 December. Price rises every 15 seats, so earlier is cheaper."
+    cta: "Player seats close 9 December. Link in bio."
+  - name: hype
+    until: "2026-12-15T18:00"
+    goal: "Player seats are closed. Build FOMO for the night and sell the last lounge tickets."
+    cta: "Lounge tickets at events.phisify.com. Link in bio."
+  - name: tonight
+    until: "2026-12-15T23:59"
+    goal: "It's tonight. Last call, excitement, see you there."
+    cta: "Doors 7pm, Park Lane. Link in bio."
+# After the last phase ends, the branch stops posting on its own.
+
+# The night as a mission chain. Main missions roughly follow the night in order; side missions drop in between.
+# A mission never repeats within 4 posts. "phases" limits a mission to certain weeks. Briefs must stay inside the facts.
+missions:
+  - {title: "The Invite", kind: main, brief: "Someone in your group chat hears about The Labyrinth. You need to get on the list at events.phisify.com."}
+  - {title: "Get Ready", kind: main, brief: "The day of the night. Getting ready, the fit, the plans, telling people you're busy."}
+  - {title: "Get to Park Lane", kind: main, brief: "The journey to Park Lane, Mayfair for 7pm. Arriving at the venue."}
+  - {title: "Enter the Labyrinth", kind: main, brief: "Through the doors. Welcome drink, canapes, a magician, the labyrinth theme."}
+  - {title: "The Reading", kind: main, brief: "A tarot reading before you play. What do the cards say about your night?"}
+  - {title: "Find the Table", kind: main, brief: "Find your seat. The tournament starts: real dealers, a tournament director, chips with no cash value."}
+  - {title: "The Final Table", kind: main, brief: "The last players standing. The winner leaves with a one-of-one piece made by Vostretti."}
+  - {title: "The World Is Yours", kind: main, brief: "The after-party, The World Is Yours by Vostretti. Every ticket includes it."}
+  - {title: "Convince the Group Chat", kind: side, brief: "Getting your friends to commit to the 15th. The group chat is split."}
+  - {title: "The Magician's Trick", kind: side, brief: "There's a magician at The Labyrinth. Nobody has worked out the trick yet."}
+  - {title: "Read the Room", kind: side, brief: "Poker is about reading people. The tells, the poker faces, the quiet ones."}
+  - {title: "The Prize Piece", kind: side, brief: "The winner gets a one-of-one piece made by Vostretti. Only one exists."}
+  - {title: "Beat the Price", kind: side, phases: [ticket_push], brief: "Player seats start at £250 and rise every 15 seats sold. Early beats late."}
+  - {title: "The Lounge", kind: side, phases: [hype, tonight], brief: "Not playing? Lounge tickets get you in for the night, the drink, the canapes and the after-party."}
+
+# Variety rules. Each post is planned at random inside these rules, so no two days look alike.
+variety:
+  lengths: {1: 1, 2: 2, 3: 3, 4: 3, 5: 2, 6: 1}   # carousel length: weight
+  avoid_recent_lengths: 2      # never the same length as the last N posts
+  avoid_recent_covers: 4       # never the same first slide as the last N posts
+  avoid_recent_missions: 4
+  accents: ["#ff2d87", "#8fe388", "#f5c518", "#4da3ff", "#b36bff", "#ff7a1a"]
+  treatments: ["", "t-bw", "t-warm", "t-cool", "t-grain"]
+
+# Never in any post. Checked in code (case-insensitive) as well as in the prompt.
+banned_phrases:
+  - candle
+  - cash
+  - jackpot
+  - win money
+  - winnings
+  - get rich
+  - the bag
+  - payday
+  - profit
+  - kast
+  - friends and family
+  - "£65"

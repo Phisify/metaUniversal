@@ -1,0 +1,599 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Oswald:wght@500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: {{ accent or "#ff2d87" }}; --pop: #f5c518; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; background: #0b0b0c;
+               font-family: "Inter", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  .slide { position: relative; width: 1080px; height: 1350px; overflow: hidden; }
+  .bg { position: absolute; inset: 0; background-size: cover;
+        background-position: {{ focus or "50% 50%" }}; transform: scale({{ (zoom or 100) / 100 }}); }
+  .t-bw .bg { filter: grayscale(1) contrast(1.15) brightness(.9); }
+  .t-warm .bg { filter: sepia(.35) saturate(1.3) brightness(.95); }
+  .t-cool .bg { filter: hue-rotate(-12deg) saturate(1.2) brightness(.9); }
+  .t-grain .bg { filter: contrast(1.2) brightness(.85); }
+  .t-grain::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .18; mix-blend-mode: overlay;
+    background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px); }
+  .balance { text-wrap: balance; }
+
+  /* small fixed marks on every post */
+  .age { position: absolute; right: 40px; bottom: 36px; padding: 6px 12px; border: 2px solid rgba(255,255,255,.75);
+         border-radius: 8px; color: #fff; font-size: 20px; font-weight: 800; letter-spacing: .04em; background: rgba(0,0,0,.25); }
+  .mark { position: absolute; left: 40px; bottom: 40px; color: rgba(255,255,255,.85); font-size: 18px; font-weight: 700;
+          letter-spacing: .28em; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+  .light .age { color: #111; border-color: rgba(0,0,0,.6); background: none; }
+  .light .mark { color: rgba(0,0,0,.55); text-shadow: none; }
+
+  /* ---------- lockscreen ---------- */
+  .lock .bg { filter: blur(6px) brightness(.55); transform: scale(1.06); }
+  .lock .date { position: absolute; top: 150px; width: 100%; text-align: center; color: #fff; font-size: 44px; font-weight: 600; }
+  .lock .clock { position: absolute; top: 200px; width: 100%; text-align: center; color: #fff; font-size: 250px;
+                 font-weight: 600; letter-spacing: -.02em; line-height: 1; }
+  .notes { position: absolute; top: 560px; left: 60px; right: 60px; display: flex; flex-direction: column; gap: 22px; }
+  .note { display: flex; gap: 26px; align-items: center; padding: 30px 32px; border-radius: 44px;
+          background: rgba(245,245,247,.82); backdrop-filter: blur(20px); box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .note .icon { flex: 0 0 96px; height: 96px; border-radius: 24px; display: flex; align-items: center; justify-content: center;
+                font-size: 46px; font-weight: 800; color: #fff; }
+  .note .icon.contact { border-radius: 50%; background: linear-gradient(160deg, #a5aab8, #6b7080); }
+  .note .icon.app { background: #0b0b0c; letter-spacing: -.02em; font-size: 40px; }
+  .note .body { flex: 1; min-width: 0; }
+  .note .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .note .title { font-size: 38px; font-weight: 700; color: #111; }
+  .note .ago { font-size: 28px; color: #6b6b72; }
+  .note .text { margin-top: 6px; font-size: 34px; line-height: 1.25; color: #1d1d20; }
+  .lock .bar { position: absolute; bottom: 40px; left: 50%; width: 300px; height: 10px; margin-left: -150px; border-radius: 6px; background: #fff; }
+
+  /* ---------- bubbles ---------- */
+  .shade-top { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.35), rgba(0,0,0,0) 45%, rgba(0,0,0,.25)); }
+  .bubbles { position: absolute; top: 90px; left: 56px; right: 56px; display: flex; flex-direction: column; gap: 26px; }
+  .bubble { max-width: 72%; padding: 28px 36px; border-radius: 42px; font-size: 46px; line-height: 1.22; font-weight: 500;
+            box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .bubble.left { align-self: flex-start; background: #e9e9eb; color: #111; border-bottom-left-radius: 12px; }
+  .bubble.right { align-self: flex-end; background: #ffffff; color: #111; border-bottom-right-radius: 12px; }
+
+  /* ---------- mission (game style, our own) ---------- */
+  .mission .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
+  .panel { position: absolute; left: 60px; right: 60px; bottom: 140px; padding: 40px 44px 44px; background: rgba(12,14,40,.86);
+           border-left: 12px solid var(--accent); }
+  .panel .label { font-family: "Oswald", "Inter", sans-serif; font-size: 34px; font-weight: 600; letter-spacing: .12em; color: var(--accent); }
+  .panel .title { margin-top: 8px; font-family: "Oswald", "Inter", sans-serif; font-size: 78px; font-weight: 700; line-height: 1.02;
+                  color: #fff; text-transform: uppercase; }
+  .panel .lines { margin-top: 20px; font-size: 36px; line-height: 1.32; color: rgba(255,255,255,.92); }
+  .panel .reward { margin-top: 22px; font-size: 32px; font-weight: 600; color: #ffd84d; }
+  .hud { position: absolute; top: 50px; right: 56px; text-align: right; font-family: "Oswald", sans-serif; color: #fff;
+         text-shadow: 0 3px 0 #000, 0 0 12px rgba(0,0,0,.6); }
+  .hud .t { font-size: 64px; font-weight: 700; }
+  .hud .d { font-size: 46px; font-weight: 700; color: #8fe388; letter-spacing: .04em; }
+
+  /* ---------- tweet card (posted as @phisify) ---------- */
+  .tweetwrap { position: absolute; inset: 0; background: #ffffff; display: flex; align-items: center; }
+  .tweet { width: 100%; padding: 0 80px; }
+  .who { display: flex; align-items: center; gap: 28px; }
+  .avatar { width: 128px; height: 128px; border-radius: 50%; background: #0b0b0c; color: #fff; display: flex; align-items: center;
+            justify-content: center; font-size: 64px; font-weight: 900; }
+  .name { font-size: 50px; font-weight: 800; color: #0f1419; display: flex; align-items: center; gap: 12px; }
+  .tick { width: 40px; height: 40px; border-radius: 50%; background: #1d9bf0; color: #fff; font-size: 26px; display: flex;
+          align-items: center; justify-content: center; }
+  .handle { font-size: 40px; color: #536471; margin-top: 4px; }
+  .ttext { margin-top: 48px; font-size: {{ tweet_size }}px; line-height: 1.24; color: #0f1419; font-weight: 500; }
+  .tmeta { margin-top: 40px; font-size: 36px; color: #536471; }
+
+  /* ---------- caption box on photo ---------- */
+  .capbox { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); max-width: 860px; padding: 22px 34px;
+            background: #fff; border-radius: 22px; text-align: center; font-size: 54px; font-weight: 800; line-height: 1.15;
+            color: #0b0b0c; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+
+  /* ---------- objectives checklist ---------- */
+  .obj .bg { filter: brightness(.45); }
+  .objpanel { position: absolute; left: 60px; right: 60px; top: 50%; transform: translateY(-50%); padding: 48px 52px;
+              background: rgba(12,14,40,.88); border-top: 10px solid var(--accent); }
+  .objpanel .label { font-family: "Oswald", "Inter", sans-serif; font-size: 40px; font-weight: 700; letter-spacing: .14em; color: var(--accent); }
+  .objlist { margin-top: 30px; display: flex; flex-direction: column; gap: 30px; }
+  .objitem { display: flex; gap: 26px; align-items: flex-start; font-size: 42px; line-height: 1.22; color: #fff; font-weight: 600; }
+  .box { flex: 0 0 52px; height: 52px; margin-top: 2px; border: 5px solid #fff; display: flex; align-items: center;
+         justify-content: center; font-size: 38px; font-weight: 900; color: #0b0b0c; }
+  .box.done { background: #8fe388; border-color: #8fe388; }
+  .objitem.done span { color: rgba(255,255,255,.55); text-decoration: line-through; text-decoration-thickness: 3px; }
+
+  /* ---------- mission passed end card ---------- */
+  .passed { background: radial-gradient(900px 700px at 50% 40%, #1c1f4a, #07070c 70%); }
+  .passed .stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                   text-align: center; padding: 0 80px; }
+  .passed .big { font-family: "Oswald", "Inter", sans-serif; font-size: 150px; font-weight: 700; line-height: .95; color: var(--pop);
+                 text-transform: uppercase; text-shadow: 0 6px 0 #000, 0 0 40px rgba(245,197,24,.25); }
+  .passed .payoff { margin-top: 36px; font-size: 46px; font-weight: 700; color: #fff; line-height: 1.2; }
+  .passed .next { margin-top: 70px; font-family: "Oswald", "Inter", sans-serif; font-size: 40px; letter-spacing: .12em; color: var(--accent); }
+  .passed .cta { margin-top: 18px; font-size: 34px; font-weight: 500; color: rgba(255,255,255,.8); }
+
+  /* progress dots for carousels */
+  .dots { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 10; }
+  .dots i { box-shadow: 0 0 6px rgba(0,0,0,.4); }
+  .dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  .dots i.on { background: #fff; }
+  .light .dots i { background: rgba(0,0,0,.18); } .light .dots i.on { background: #111; }
+
+  /* ---------- loading screen ---------- */
+  .loading .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.1) 30%, rgba(0,0,0,.85)); }
+  .loading .ltitle { position: absolute; left: 70px; right: 70px; bottom: 300px; font-family: "Oswald", "Inter", sans-serif;
+                     font-size: 120px; font-weight: 700; line-height: .95; color: #fff; text-transform: uppercase; }
+  .loading .tip { position: absolute; left: 70px; right: 70px; bottom: 170px; font-size: 36px; line-height: 1.3; color: rgba(255,255,255,.9); }
+  .loading .tip b { color: var(--accent); letter-spacing: .1em; }
+  .loading .pbar { position: absolute; left: 70px; right: 70px; bottom: 110px; height: 14px; background: rgba(255,255,255,.2); }
+  .loading .pbar i { display: block; height: 100%; width: {{ c.progress or 70 }}%; background: var(--accent); }
+
+  /* ---------- incoming call ---------- */
+  .call .bg { filter: blur(22px) brightness(.45); transform: scale(1.15); }
+  .call .who2 { position: absolute; top: 230px; width: 100%; text-align: center; color: #fff; }
+  .call .cname { font-size: 92px; font-weight: 600; }
+  .call .csub { margin-top: 14px; font-size: 40px; color: rgba(255,255,255,.75); }
+  .call .cline { position: absolute; top: 560px; left: 100px; right: 100px; text-align: center; font-size: 44px; line-height: 1.3;
+                 color: #fff; font-weight: 500; }
+  .call .btns { position: absolute; bottom: 200px; left: 0; right: 0; display: flex; justify-content: space-around; padding: 0 140px; }
+  .call .btn { width: 170px; height: 170px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+               font-size: 30px; font-weight: 700; color: #fff; }
+  .call .no { background: #ff3b30; } .call .yes { background: #34c759; }
+  .call .blabel { margin-top: 16px; text-align: center; color: #fff; font-size: 30px; }
+
+  /* ---------- minimap ---------- */
+  .map { background: #0e1626; }
+  .map svg { position: absolute; inset: 0; }
+  .map .obj { position: absolute; left: 60px; right: 60px; bottom: 120px; padding: 34px 40px; background: rgba(0,0,0,.7);
+              border-left: 10px solid var(--accent); color: #fff; font-size: 44px; font-weight: 600; line-height: 1.25; }
+  .map .eta { position: absolute; top: 60px; right: 60px; font-family: "Oswald", sans-serif; font-size: 54px; color: #fff; text-align: right; }
+  .map .eta small { display: block; font-size: 30px; color: var(--accent); letter-spacing: .14em; }
+
+  /* ---------- inventory ---------- */
+  .inv { background: radial-gradient(900px 700px at 50% 30%, #1b1d3a, #08080d 70%); }
+  .inv .ihead { position: absolute; top: 120px; left: 80px; font-family: "Oswald", sans-serif; font-size: 70px; font-weight: 700;
+                color: #fff; letter-spacing: .06em; }
+  .inv .ihead small { display: block; font-size: 30px; color: var(--accent); letter-spacing: .2em; }
+  .inv .grid { position: absolute; top: 330px; left: 80px; right: 80px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .inv .item { padding: 34px 30px; border: 3px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); min-height: 250px; }
+  .inv .item.sel { border-color: var(--accent); background: rgba(255,255,255,.08); }
+  .inv .glyph { font-size: 80px; line-height: 1; color: var(--accent); }
+  .inv .iname { margin-top: 20px; font-size: 38px; font-weight: 700; color: #fff; }
+  .inv .idesc { margin-top: 8px; font-size: 28px; color: rgba(255,255,255,.65); line-height: 1.3; }
+
+  /* ---------- achievement toast ---------- */
+  .ach .bg { filter: brightness(.55); }
+  .toast { position: absolute; top: 110px; left: 70px; right: 70px; display: flex; gap: 30px; align-items: center; padding: 30px 36px;
+           background: rgba(10,10,14,.92); border-radius: 18px; border: 2px solid rgba(255,255,255,.12); }
+  .toast .trophy { flex: 0 0 110px; height: 110px; border-radius: 50%; background: var(--pop); color: #111; display: flex;
+                   align-items: center; justify-content: center; font-size: 60px; font-weight: 900; }
+  .toast .ak { font-size: 26px; letter-spacing: .2em; color: var(--accent); font-weight: 800; }
+  .toast .at { margin-top: 6px; font-size: 48px; font-weight: 800; color: #fff; line-height: 1.1; }
+  .toast .ad { margin-top: 8px; font-size: 32px; color: rgba(255,255,255,.75); line-height: 1.25; }
+
+  /* ---------- tarot card ---------- */
+  .tarot { background: radial-gradient(800px 900px at 50% 40%, #2a1b3d, #09070d 70%); }
+  .card { position: absolute; top: 120px; left: 50%; width: 560px; height: 860px; margin-left: -280px; border-radius: 30px;
+          background: linear-gradient(160deg, #1c1430, #0d0a16); border: 6px solid var(--pop); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .card::before { content: ""; position: absolute; inset: 22px; border: 2px solid rgba(245,197,24,.5); border-radius: 18px; }
+  .card .rn { position: absolute; top: 60px; width: 100%; text-align: center; font-family: "Oswald", serif; font-size: 56px; color: var(--pop); letter-spacing: .1em; }
+  .card .sym { position: absolute; top: 250px; width: 100%; text-align: center; font-size: 260px; line-height: 1; color: var(--pop); }
+  .card .cn { position: absolute; bottom: 70px; width: 100%; text-align: center; font-family: "Oswald", serif; font-size: 54px;
+              letter-spacing: .14em; color: #fff; text-transform: uppercase; }
+  .tarot .reading { position: absolute; top: 1030px; left: 90px; right: 90px; text-align: center; font-size: 44px; line-height: 1.3;
+                    color: #fff; font-weight: 500; }
+
+  /* ---------- notes app screenshot ---------- */
+  .notes2 { background: #fbfaf6; }
+  .notes2 .nbar { position: absolute; top: 70px; left: 60px; right: 60px; display: flex; justify-content: space-between;
+                  font-size: 40px; color: #d9a400; font-weight: 500; }
+  .notes2 .ndate { position: absolute; top: 170px; width: 100%; text-align: center; font-size: 28px; color: #9a9a9f; }
+  .notes2 .ntitle { position: absolute; top: 240px; left: 80px; right: 80px; font-size: 66px; font-weight: 800; color: #111; line-height: 1.1; }
+  .notes2 .nlist { position: absolute; top: 420px; left: 80px; right: 80px; display: flex; flex-direction: column; gap: 34px; }
+  .notes2 .nitem { display: flex; gap: 26px; align-items: flex-start; font-size: 46px; line-height: 1.25; color: #1c1c1e; }
+  .notes2 .circ { flex: 0 0 46px; height: 46px; margin-top: 6px; border-radius: 50%; border: 3px solid #c7c7cc; display: flex;
+                  align-items: center; justify-content: center; color: #fff; font-size: 28px; font-weight: 900; }
+  .notes2 .circ.done { background: #d9a400; border-color: #d9a400; }
+  .notes2 .nitem.done span { color: #9a9a9f; }
+
+  /* ---------- waypoint on a photo, with game subtitles ---------- */
+  .way .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.15), rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
+  .pin { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -100%); text-align: center; }
+  .pin .drop { width: 110px; height: 110px; margin: 0 auto; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+               background: var(--pop); box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; }
+  .pin .drop i { width: 40px; height: 40px; border-radius: 50%; background: #111; transform: rotate(45deg); }
+  .pin .plabel { margin-top: 26px; display: inline-block; padding: 8px 18px; background: rgba(0,0,0,.6); color: #fff;
+                 font-family: "Oswald", sans-serif; font-size: 40px; letter-spacing: .12em; text-transform: uppercase; }
+  .subs { position: absolute; left: 80px; right: 80px; bottom: 140px; text-align: center; font-size: 50px; font-weight: 700;
+          line-height: 1.25; color: #fff; text-shadow: 0 3px 0 #000, 0 0 14px rgba(0,0,0,.8); }
+  .subs b { color: var(--pop); }
+
+  /* ---------- story poll sticker ---------- */
+  .poll .shade { position: absolute; inset: 0; background: rgba(0,0,0,.15); }
+  .sticker { position: absolute; left: 50%; top: 50%; width: 760px; transform: translate(-50%, -50%) rotate(-2deg);
+             background: #fff; border-radius: 34px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.4); }
+  .sticker .q { padding: 40px 44px 34px; text-align: center; font-size: 50px; font-weight: 800; line-height: 1.2; color: #111;
+                background: linear-gradient(90deg, var(--accent), var(--pop)); color: #fff; }
+  .sticker .opts { display: flex; }
+  .sticker .opt { flex: 1; padding: 34px 20px; text-align: center; font-size: 42px; font-weight: 800; color: var(--accent); }
+  .sticker .opt + .opt { border-left: 2px solid #eee; }
+
+  /* ---------- calendar invite ---------- */
+  .cal .bg { filter: blur(18px) brightness(.5); transform: scale(1.12); }
+  .ccard { position: absolute; left: 70px; right: 70px; top: 50%; transform: translateY(-50%); background: #fff; border-radius: 34px;
+           padding: 46px 50px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .ccard .row1 { display: flex; gap: 22px; align-items: stretch; }
+  .ccard .bar { width: 10px; border-radius: 6px; background: var(--accent); }
+  .ccard .ct { font-size: 62px; font-weight: 800; color: #111; line-height: 1.05; }
+  .ccard .cl { margin-top: 12px; font-size: 36px; color: #3a3a3f; line-height: 1.35; }
+  .ccard .cnote { margin-top: 30px; padding-top: 26px; border-top: 2px solid #eee; font-size: 34px; color: #55555a; }
+  .ccard .cnote b { color: #111; }
+  .ccard .cbtns { margin-top: 34px; display: flex; gap: 18px; }
+  .ccard .cb { flex: 1; padding: 22px 0; text-align: center; border-radius: 18px; background: #f2f2f5; font-size: 34px; font-weight: 700; color: #111; }
+  .ccard .cb.go { background: var(--accent); color: #fff; }
+
+  /* ---------- ticket stub ---------- */
+  .tix .bg { filter: brightness(.35) saturate(.7); }
+  .ticket { position: absolute; left: 50%; top: 50%; width: 860px; transform: translate(-50%, -50%) rotate(-4deg); display: flex;
+            box-shadow: 0 24px 70px rgba(0,0,0,.6); }
+  .ticket .main { flex: 1; padding: 50px 50px 44px; background: #f3ecdc; color: #15120d; border-radius: 22px 0 0 22px; }
+  .ticket .stub { width: 210px; background: #f3ecdc; border-left: 4px dashed #b8ad94; border-radius: 0 22px 22px 0; display: flex;
+                  flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .ticket .admit { font-size: 28px; letter-spacing: .3em; font-weight: 800; color: var(--accent); }
+  .ticket .tname { margin-top: 10px; font-family: "Oswald", sans-serif; font-size: 96px; font-weight: 700; line-height: .95; text-transform: uppercase; }
+  .ticket .tgrid { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 30px; }
+  .ticket .k { font-size: 22px; letter-spacing: .2em; color: #8a7f68; font-weight: 700; }
+  .ticket .v { font-size: 36px; font-weight: 700; }
+  .ticket .hand { margin-top: 28px; font-family: "Caveat", "Bradley Hand", "Segoe Print", cursive; font-size: 54px; color: #1f3a8a; transform: rotate(-2deg); }
+  .ticket .barcode { width: 120px; height: 300px; background: repeating-linear-gradient(0deg, #15120d 0 4px, transparent 4px 7px,
+                     #15120d 7px 9px, transparent 9px 14px); }
+  .ticket .vert { writing-mode: vertical-rl; font-size: 24px; letter-spacing: .3em; font-weight: 800; color: #8a7f68; }
+
+  /* ---------- search bar with autocomplete ---------- */
+  .search { background: #ffffff; }
+  .sbox { position: absolute; top: 260px; left: 70px; right: 70px; border-radius: 48px; box-shadow: 0 6px 26px rgba(0,0,0,.12);
+          border: 2px solid #ececf0; overflow: hidden; }
+  .sbox .sq { display: flex; align-items: center; gap: 24px; padding: 34px 40px; font-size: 46px; color: #111; }
+  .sbox .mag { width: 40px; height: 40px; border: 6px solid #9a9aa0; border-radius: 50%; position: relative; flex: 0 0 40px; }
+  .sbox .mag::after { content: ""; position: absolute; width: 6px; height: 20px; background: #9a9aa0; right: -10px; bottom: -16px; transform: rotate(-45deg); }
+  .sbox .caret { display: inline-block; width: 4px; height: 52px; background: var(--accent); margin-left: 4px; vertical-align: middle; }
+  .sbox .sugg { border-top: 2px solid #f0f0f3; }
+  .sbox .si { display: flex; align-items: center; gap: 24px; padding: 26px 40px; font-size: 40px; color: #222; }
+  .sbox .si b { font-weight: 800; }
+  .search .shead { position: absolute; top: 150px; width: 100%; text-align: center; font-size: 64px; font-weight: 800; letter-spacing: -.02em; color: #111; }
+  .search .shead span { color: var(--accent); }
+
+  /* ---------- voice note ---------- */
+  .voice { background: #ececf1; }
+  .voice .vtop { position: absolute; top: 0; left: 0; right: 0; height: 230px; padding-top: 40px; background: #f7f7f9; border-bottom: 2px solid #dedee3;
+                 display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .voice .vav { width: 90px; height: 90px; border-radius: 50%; background: linear-gradient(160deg, #a5aab8, #6b7080); color: #fff;
+                font-size: 44px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .voice .vname { margin-top: 8px; font-size: 32px; color: #111; }
+  .vbubble { position: absolute; top: 330px; left: 60px; width: 760px; padding: 34px 36px; background: #fff; border-radius: 44px;
+             border-bottom-left-radius: 12px; display: flex; align-items: center; gap: 28px; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+  .vplay { flex: 0 0 90px; height: 90px; border-radius: 50%; background: var(--accent); position: relative; }
+  .vplay::after { content: ""; position: absolute; left: 36px; top: 26px; border-left: 30px solid #fff; border-top: 19px solid transparent; border-bottom: 19px solid transparent; }
+  .wave { flex: 1; display: flex; align-items: center; gap: 7px; height: 90px; }
+  .wave i { flex: 1; background: #b9b9c2; border-radius: 4px; }
+  .vdur { font-size: 30px; color: #8a8a93; }
+  .vtrans { position: absolute; top: 520px; left: 80px; right: 160px; font-size: 40px; line-height: 1.35; color: #3a3a40; font-style: italic; }
+  .vtrans small { display: block; font-size: 26px; font-style: normal; letter-spacing: .14em; color: #9a9aa3; margin-bottom: 10px; }
+  .vreply { position: absolute; top: 820px; right: 60px; max-width: 70%; padding: 28px 36px; border-radius: 42px; border-bottom-right-radius: 12px;
+            background: var(--accent); color: #fff; font-size: 44px; line-height: 1.25; }
+
+  /* ---------- film still ---------- */
+  .film .bg { filter: contrast(1.08) saturate(.9); }
+  .film .lb { position: absolute; left: 0; right: 0; height: 190px; background: #000; z-index: 2; }
+  .film .lb.t { top: 0; } .film .lb.b { bottom: 0; }
+  .film .sub { position: absolute; left: 90px; right: 90px; bottom: 230px; z-index: 3; text-align: center; font-size: 50px; font-weight: 600;
+               line-height: 1.25; color: #fff8d6; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.9); }
+  .film .sp { color: var(--pop); font-weight: 800; }
+  .film .ttl { position: absolute; bottom: 70px; left: 0; right: 0; z-index: 3; text-align: center; font-family: "Oswald", sans-serif;
+               font-size: 32px; letter-spacing: .5em; color: rgba(255,255,255,.75); }
+
+  /* ---------- polaroid dump ---------- */
+  .pol { background: radial-gradient(900px 900px at 50% 40%, #2b2622, #110f0d 75%); }
+  .pola { position: absolute; width: 560px; padding: 26px 26px 0; background: #f7f5ef; box-shadow: 0 20px 50px rgba(0,0,0,.55); }
+  .pola .ph { width: 508px; height: 460px; background-size: cover; background-position: center; }
+  .pola .pc { height: 120px; display: flex; align-items: center; justify-content: center; font-family: "Caveat", "Bradley Hand", "Segoe Print", cursive;
+              font-size: 56px; color: #1d1d1d; }
+  .pola.a { left: 60px; top: 70px; transform: rotate(-6deg); }
+  .pola.b { right: 60px; top: 690px; transform: rotate(5deg); }
+  .pol .tape { position: absolute; width: 180px; height: 50px; background: rgba(255,255,240,.55); left: 50%; top: -22px; margin-left: -90px; transform: rotate(-3deg); }
+
+  /* ---------- countdown ---------- */
+  .count .bg { filter: brightness(.38) saturate(.8); }
+  .count .stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                  text-align: center; color: #fff; padding: 0 80px; }
+  .count .num { font-size: 430px; font-weight: 900; line-height: .9; letter-spacing: -.05em; }
+  .count .unit { font-size: 64px; font-weight: 800; letter-spacing: .3em; margin-top: 10px; }
+  .count .line { margin-top: 56px; font-size: 46px; font-weight: 700; }
+  .count .sub { margin-top: 18px; font-size: 36px; font-weight: 500; color: rgba(255,255,255,.8); }
+</style>
+</head>
+<body>
+{% macro dots() %}{% if total and total > 1 %}<div class="dots">{% for n in range(1, total + 1) %}<i class="{{ 'on' if n == index else '' }}"></i>{% endfor %}</div>{% endif %}{% endmacro %}
+
+{% if fmt == "lockscreen" %}
+<div class="slide lock {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="date">{{ c.date_line }}</div>
+  <div class="clock">{{ c.clock }}</div>
+  <div class="notes">
+    {% for n in c.notifications %}
+    <div class="note">
+      <div class="icon {{ 'contact' if n.kind == 'contact' else 'app' }}">{{ n.title[:1] | upper if n.kind == 'contact' else 'P' }}</div>
+      <div class="body">
+        <div class="top"><span class="title">{{ n.title }}</span><span class="ago">{{ n.ago }}</span></div>
+        <div class="text">{{ n.text }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="bar"></div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "bubbles" %}
+<div class="slide {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="shade-top"></div>
+  <div class="bubbles">
+    {% for b in c.bubbles %}<div class="bubble {{ b.side }}">{{ b.text }}</div>{% endfor %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "mission" %}
+<div class="slide mission {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="shade"></div>
+  <div class="hud"><div class="t">{{ c.hud_time }}</div><div class="d">{{ c.hud_date }}</div></div>
+  <div class="panel">
+    <div class="label">{{ c.label }}</div>
+    <div class="title balance">{{ c.title }}</div>
+    <div class="lines">{{ c.lines }}</div>
+    {% if c.reward %}<div class="reward">&#9829; {{ c.reward }}</div>{% endif %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "tweet" %}
+<div class="slide light">
+  {{ dots() }}
+  <div class="tweetwrap"><div class="tweet">
+    <div class="who">
+      <div class="avatar">P</div>
+      <div><div class="name">{{ display_name }}</div><div class="handle">{{ handle }}</div></div>
+    </div>
+    <div class="ttext">{{ c.text }}</div>
+    <div class="tmeta">{{ c.meta }}</div>
+  </div></div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "caption" %}
+<div class="slide {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="capbox balance">{{ c.caption }}</div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "loading" %}
+<div class="slide loading {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="shade"></div>
+  <div class="ltitle balance">{{ c.title }}</div>
+  <div class="tip"><b>TIP</b>&nbsp;&nbsp;{{ c.tip }}</div>
+  <div class="pbar"><i></i></div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "call" %}
+<div class="slide call">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="who2"><div class="cname">{{ c.caller }}</div><div class="csub">mobile</div></div>
+  <div class="cline balance">{{ c.line }}</div>
+  <div class="btns"><div><div class="btn no">&#10005;</div><div class="blabel">{{ c.decline or "Decline" }}</div></div>
+                    <div><div class="btn yes">&#9742;</div><div class="blabel">{{ c.accept or "Accept" }}</div></div></div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "calendar" %}
+<div class="slide cal">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="ccard">
+    <div class="row1"><div class="bar"></div><div><div class="ct">{{ c.event_title }}</div>
+      <div class="cl">{{ c.when }}<br>{{ c.time }}<br>{{ c.where }}</div></div></div>
+    <div class="cnote"><b>Notes</b>&nbsp; {{ c.note }}</div>
+    <div class="cbtns"><div class="cb go">Accept</div><div class="cb">Maybe</div><div class="cb">Decline</div></div>
+  </div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "ticket" %}
+<div class="slide tix {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="ticket">
+    <div class="main">
+      <div class="admit">ADMIT ONE</div>
+      <div class="tname">{{ c.event_title }}</div>
+      <div class="tgrid">
+        <div><div class="k">DATE</div><div class="v">{{ c.date }}</div></div>
+        <div><div class="k">DOORS</div><div class="v">{{ c.doors }}</div></div>
+        <div><div class="k">VENUE</div><div class="v">{{ c.where }}</div></div>
+        <div><div class="k">TICKET</div><div class="v">{{ c.kind }}</div></div>
+      </div>
+      <div class="hand">{{ c.note }}</div>
+    </div>
+    <div class="stub"><div class="barcode"></div><div class="vert">PHISIFY EVENTS</div></div>
+  </div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "search" %}
+<div class="slide search light">
+  {{ dots() }}
+  <div class="shead">s<span>e</span>arch</div>
+  <div class="sbox">
+    <div class="sq"><div class="mag"></div><span>{{ c.query }}<span class="caret"></span></span></div>
+    <div class="sugg">{% for sg in c.suggestions %}<div class="si"><div class="mag" style="transform:scale(.7)"></div><span>{{ sg | boldtail(c.query) }}</span></div>{% endfor %}</div>
+  </div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "voicenote" %}
+<div class="slide voice light">
+  {{ dots() }}
+  <div class="vtop"><div class="vav">{{ c.sender[:1] | upper }}</div><div class="vname">{{ c.sender }}</div></div>
+  <div class="vbubble"><div class="vplay"></div>
+    <div class="wave">{% for h in c.wave %}<i style="height: {{ h }}%"></i>{% endfor %}</div><div class="vdur">{{ c.duration }}</div></div>
+  <div class="vtrans"><small>TRANSCRIPT</small>"{{ c.transcript }}"</div>
+  {% if c.reply %}<div class="vreply">{{ c.reply }}</div>{% endif %}
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "film" %}
+<div class="slide film {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="lb t"></div><div class="lb b"></div>
+  <div class="sub balance">{% if c.speaker %}<span class="sp">{{ c.speaker | upper }}:</span> {% endif %}{{ c.line }}</div>
+  <div class="ttl">THE LABYRINTH</div>
+</div>
+
+{% elif fmt == "polaroid" %}
+<div class="slide pol">
+  {{ dots() }}
+  <div class="pola a"><div class="tape"></div><div class="ph" style="background-image:url('{{ photo }}')"></div><div class="pc">{{ c.captions[0] }}</div></div>
+  <div class="pola b"><div class="tape"></div><div class="ph" style="background-image:url('{{ photo2 }}')"></div><div class="pc">{{ c.captions[1] }}</div></div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "notes" %}
+<div class="slide notes2 light">
+  {{ dots() }}
+  <div class="nbar"><span>&lsaquo; Notes</span><span>Done</span></div>
+  <div class="ndate">{{ c.date }}</div>
+  <div class="ntitle balance">{{ c.title }}</div>
+  <div class="nlist">
+    {% for it in c["items"] %}<div class="nitem {{ 'done' if it.done else '' }}"><div class="circ {{ 'done' if it.done else '' }}">{{ '&#10003;' | safe if it.done else '' }}</div><span>{{ it.text }}</span></div>{% endfor %}
+  </div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "map" %}
+<div class="slide way {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="shade"></div>
+  <div class="pin"><div class="drop"><i></i></div><div class="plabel">{{ c.place }}</div></div>
+  <div class="subs balance">{{ c.subtitle | hlplace(c.place) }}</div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "poll" %}
+<div class="slide poll {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="shade"></div>
+  <div class="sticker"><div class="q balance">{{ c.question }}</div>
+    <div class="opts"><div class="opt">{{ c.option_a }}</div><div class="opt">{{ c.option_b }}</div></div></div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "old_map" %}
+<div class="slide map">
+  {{ dots() }}
+  <svg width="1080" height="1350" viewBox="0 0 1080 1350">
+    <g stroke="#26324a" stroke-width="26" fill="none" stroke-linecap="round">
+      <path d="M-20 300 L1100 260"/><path d="M-20 720 L1100 780"/><path d="M-20 1100 L1100 1040"/>
+      <path d="M240 -20 L300 1370"/><path d="M640 -20 L600 1370"/><path d="M930 -20 L980 1370"/>
+    </g>
+    <g stroke="#1b2438" stroke-width="12" fill="none"><path d="M-20 520 L1100 500"/><path d="M450 -20 L430 1370"/><path d="M-20 900 L1100 930"/></g>
+    <rect x="660" y="300" width="250" height="430" rx="18" fill="#1d3b2a"/>
+    <path d="M130 1220 L300 1080 L300 760 L600 740 L640 520 L760 500" stroke="var(--accent)" stroke-width="18" fill="none"
+          stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 34"/>
+    <circle cx="130" cy="1220" r="22" fill="#fff"/>
+    <g transform="translate(760 500)"><circle r="46" fill="var(--accent)"/><circle r="18" fill="#fff"/></g>
+    <text x="760" y="440" fill="#fff" font-family="Oswald, sans-serif" font-size="44" text-anchor="middle" letter-spacing="4">{{ c.place | upper }}</text>
+  </svg>
+  <div class="eta"><small>ETA</small>19:00</div>
+  <div class="obj balance">{{ c.objective }}</div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "inventory" %}
+<div class="slide inv">
+  {{ dots() }}
+  <div class="ihead"><small>{{ c.label or "INVENTORY" }}</small>{{ c.title }}</div>
+  <div class="grid">
+    {% for it in c["items"] %}<div class="item {{ 'sel' if loop.first else '' }}"><div class="glyph">{{ it.glyph }}</div>
+      <div class="iname">{{ it.name }}</div><div class="idesc">{{ it.desc }}</div></div>{% endfor %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "achievement" %}
+<div class="slide ach {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="toast"><div class="trophy">&#9733;</div>
+    <div><div class="ak">ACHIEVEMENT UNLOCKED</div><div class="at">{{ c.title }}</div><div class="ad">{{ c.desc }}</div></div></div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "tarot" %}
+<div class="slide tarot">
+  {{ dots() }}
+  <div class="card"><div class="rn">{{ c.numeral }}</div><div class="sym">{{ c.symbol }}</div><div class="cn">{{ c.card }}</div></div>
+  <div class="reading balance">{{ c.reading }}</div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "objectives" %}
+<div class="slide obj {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="objpanel">
+    <div class="label">{{ c.label or "OBJECTIVES" }}</div>
+    <div class="objlist">
+      {% for it in c["items"] %}<div class="objitem {{ 'done' if it.done else '' }}"><div class="box {{ 'done' if it.done else '' }}">{{ '&#10003;' | safe if it.done else '' }}</div><span>{{ it.text }}</span></div>{% endfor %}
+    </div>
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "passed" %}
+<div class="slide passed">
+  {{ dots() }}
+  <div class="stack">
+    <div class="big">Mission<br>passed</div>
+    {% if c.payoff %}<div class="payoff balance">{{ c.payoff }}</div>{% endif %}
+    {% if c.next %}<div class="next">NEXT: {{ c.next | upper }}</div>{% endif %}
+    {% if c.cta %}<div class="cta balance">{{ c.cta }}</div>{% endif %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% else %}
+<div class="slide count {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="stack">
+    <div class="num">{{ c.number }}</div>
+    <div class="unit">{{ c.unit }}</div>
+    <div class="line balance">{{ c.line }}</div>
+    {% if c.sub %}<div class="sub balance">{{ c.sub }}</div>{% endif %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+{% endif %}
+</body>
+</html>

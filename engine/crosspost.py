@@ -81,6 +81,11 @@ class Threads:
         time.sleep(30)  # Meta recommends ~30s before publishing so uploads finish processing
         return self._post(f"{self.uid}/threads_publish", creation_id=parent)["id"]
 
+    def publish_image(self, image_url: str, text: str) -> str:
+        cid = self._post(f"{self.uid}/threads", media_type="IMAGE", image_url=image_url, text=text)["id"]
+        time.sleep(30)
+        return self._post(f"{self.uid}/threads_publish", creation_id=cid)["id"]
+
     def refresh_token(self) -> None:
         root = self.base.rsplit("/", 1)[0]  # strip the version segment
         r = requests.get(
@@ -217,6 +222,21 @@ class LinkedIn:
             raise ChannelError(f"linkedin post {r.status_code}: {r.text[:300]}")
         return r.headers.get("x-restli-id", "")
 
+    def publish_single_image(self, file: Path, text: str, alt: str) -> str:
+        body = {
+            "author": self.author,
+            "commentary": little_text(text),
+            "visibility": "PUBLIC",
+            "distribution": {"feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": []},
+            "content": {"media": {"id": self._upload(file), "altText": alt[:120]}},
+            "lifecycleState": "PUBLISHED",
+            "isReshareDisabledByAuthor": False,
+        }
+        r = requests.post(f"{self.BASE}/posts", headers=self._headers(), json=body, timeout=60)
+        if r.status_code >= 300:
+            raise ChannelError(f"linkedin post {r.status_code}: {r.text[:300]}")
+        return r.headers.get("x-restli-id", "")
+
     def refresh_token(self) -> None:
         refresh = self.db.get_setting(LINKEDIN_REFRESH_KEY) or settings.linkedin_refresh_token
         if not (refresh and settings.linkedin_client_id and settings.linkedin_client_secret):
@@ -296,4 +316,41 @@ def fan_out(
         if li.ready:
             attempt("linkedin", lambda: {"id": li.publish_multi_image(files, texts["linkedin"], texts["headline"])})
 
+    return results
+
+
+def event_fan_out(db: DB, ig: Instagram, cfg: dict, *, files: list[Path], image_urls: list[str], story_url: str,
+                  caption: str, alt: str) -> dict:
+    """Event carousels to Story, Threads, X and LinkedIn. Channels come from config/event.yaml."""
+    enabled = set(cfg.get("channels") or [])
+    results: dict = {}
+
+    def attempt(name: str, fn):
+        try:
+            results[name] = {"ok": True, **fn()}
+            log.info("event cross-posted to %s", name)
+        except Exception as e:
+            results[name] = {"ok": False, "error": str(e)[:500]}
+            log.error("event cross-post to %s failed: %s", name, e)
+
+    lines = [l for l in caption.split("\n\n") if l and not l.startswith("#")]
+    single = len(files) == 1
+    if "ig_story" in enabled and story_url:
+        attempt("ig_story", lambda: post_ig_story(ig, story_url))
+    if "threads" in enabled:
+        th = Threads(db)
+        if th.ready:
+            text = fit(lines, 500)
+            attempt("threads", lambda: {"id": th.publish_image(image_urls[0], text) if single
+                                        else th.publish_carousel(image_urls, text)})
+    if "x" in enabled:
+        x = X()
+        if x.ready:
+            attempt("x", lambda: {"id": x.publish_thread(files, fit(lines[:3], settings.x_max_chars))})
+    if "linkedin" in enabled:
+        li = LinkedIn(db)
+        if li.ready:
+            text = fit(lines, 3000)
+            attempt("linkedin", lambda: {"id": li.publish_single_image(files[0], text, alt) if single
+                                         else li.publish_multi_image(files, text, alt)})
     return results
