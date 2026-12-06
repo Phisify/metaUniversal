@@ -300,7 +300,9 @@ Hard rules:
 - Never use the names of real video games or their companies.
 - No em dashes or en dashes. No emojis or hashtags in slide text.
 - Each post must feel new: do not reuse a joke, line or angle from RECENT POSTS.
-- Photo slides must fit the photo attached for them.
+- Photo slides must fit the photo attached for them, but only by mood (light, colour, people, the table, the night).
+  Never describe the venue's architecture, doors, signs or branding from the photos, and never call it a casino.
+  The venue is only ever "The Park Lane Club" or "Park Lane". The alt text follows the same rule.
 
 Variety and hooks:
 - Slide 1 is the HERO. It must stop the scroll on its own. Lead with the most surprising, funny or curious idea.
@@ -595,17 +597,20 @@ def run_event(dry_run: bool | None = None, out_dir: Path | None = None, now: dat
 
     rng = random.Random(seed)
     history = history_override if history_override is not None else event_history(db)
-    idx, mission = choose_mission(cfg, phase, history, rng, now)
-    plan = plan_post(cfg, phase, history, mission, rng)
-    structure = plan["structure"]
-    n_photo = sum(PHOTO_COUNT.get(t, 0) for t in structure)
-    photos = pick_photos(cfg, history, n_photo)
-    if n_photo and not photos:
-        log.warning("no photos in %s, using text-only slides", cfg.get("photo_dir"))
-        structure = plan["structure"] = ["tweet", "passed"]
-    log.info("event plan: %s %s %s %s", mission["title"], structure, plan["accent"], plan["treatment"] or "plain")
-
-    content, issues = write_and_check(cfg, phase, idx, mission, structure, photos, history)
+    for attempt in range(2):  # a rejected draft gets one fresh plan, so a slot is never empty
+        idx, mission = choose_mission(cfg, phase, history, rng, now)
+        plan = plan_post(cfg, phase, history, mission, rng)
+        structure = plan["structure"]
+        n_photo = sum(PHOTO_COUNT.get(t, 0) for t in structure)
+        photos = pick_photos(cfg, history, n_photo)
+        if n_photo and not photos:
+            log.warning("no photos in %s, using text-only slides", cfg.get("photo_dir"))
+            structure = plan["structure"] = ["tweet", "passed"]
+        log.info("event plan: %s %s %s %s", mission["title"], structure, plan["accent"], plan["treatment"] or "plain")
+        content, issues = write_and_check(cfg, phase, idx, mission, structure, photos, history)
+        if content is not None:
+            break
+        log.info("event attempt %d rejected, retrying with a new plan: %s", attempt + 1, issues)
     run_id = now.strftime("%Y%m%d-%H%M%S") + "-ev-" + uuid.uuid4().hex[:6]
     base = {"branch": "event", "phase": phase["name"], "mission_index": idx, "mission": mission["title"],
             "structure": structure, "photos": [p.name for p in photos], "accent": plan["accent"],
