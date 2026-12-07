@@ -29,7 +29,7 @@
   .light .mark { color: rgba(0,0,0,.55); text-shadow: none; }
 
   /* ---------- lockscreen ---------- */
-  .lock .bg { filter: blur(6px) brightness(.55); transform: scale(1.06); }
+  .lock .bg { filter: blur(1.5px) brightness(.62); transform: scale(1.03); }
   .lock .date { position: absolute; top: 150px; width: 100%; text-align: center; color: #fff; font-size: 44px; font-weight: 600; }
   .lock .clock { position: absolute; top: 200px; width: 100%; text-align: center; color: #fff; font-size: 250px;
                  font-weight: 600; letter-spacing: -.02em; line-height: 1; }
@@ -126,7 +126,7 @@
   .loading .pbar i { display: block; height: 100%; width: {{ c.progress or 70 }}%; background: var(--accent); }
 
   /* ---------- incoming call ---------- */
-  .call .bg { filter: blur(22px) brightness(.45); transform: scale(1.15); }
+  .call .bg { filter: blur(7px) brightness(.5); transform: scale(1.06); }
   .call .who2 { position: absolute; top: 230px; width: 100%; text-align: center; color: #fff; }
   .call .cname { font-size: 92px; font-weight: 600; }
   .call .csub { margin-top: 14px; font-size: 40px; color: rgba(255,255,255,.75); }
@@ -307,6 +307,81 @@
   .count .unit { font-size: 64px; font-weight: 800; letter-spacing: .3em; margin-top: 10px; }
   .count .line { margin-top: 56px; font-size: 46px; font-weight: 700; }
   .count .sub { margin-top: 18px; font-size: 36px; font-weight: 500; color: rgba(255,255,255,.8); }
+  /* ---------- POV meme ---------- */
+  .pov .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.55), rgba(0,0,0,0) 50%, rgba(0,0,0,.3)); }
+  .pov .povtext { position: absolute; top: 110px; left: 70px; right: 70px; color: #fff; font-size: 76px; font-weight: 900;
+                  line-height: 1.08; letter-spacing: -.01em; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .pov .povtext b { color: var(--accent); }
+
+  /* ---------- group chat ---------- */
+  .gc { background: #000; }
+  .gc .gtop { position: absolute; top: 0; left: 0; right: 0; height: 230px; background: #1c1c1e; display: flex; flex-direction: column;
+              align-items: center; justify-content: flex-end; padding-bottom: 26px; border-bottom: 1px solid #2c2c2e; }
+  .gc .gav { display: flex; } .gc .gav i { width: 74px; height: 74px; border-radius: 50%; margin: 0 -10px; border: 4px solid #1c1c1e;
+              display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; color: #fff; font-size: 32px; }
+  .gc .gname { margin-top: 12px; color: #fff; font-size: 34px; font-weight: 600; }
+  .gc .msgs { position: absolute; top: 280px; left: 44px; right: 44px; bottom: 120px; display: flex; flex-direction: column;
+              justify-content: center; gap: 14px; }
+  .gc .from { font-size: 26px; color: #8e8e93; margin: 8px 0 -6px 26px; }
+  .gc .m { max-width: 76%; padding: 22px 32px; border-radius: 40px; font-size: 42px; line-height: 1.22; }
+  .gc .m.them { align-self: flex-start; background: #26252a; color: #fff; }
+  .gc .m.me { align-self: flex-end; background: #0a84ff; color: #fff; }
+
+  /* ---------- star signs ---------- */
+  .signs { background: radial-gradient(900px 900px at 50% 30%, #23173a, #07060b 70%); }
+  .signs .stitle { position: absolute; top: 110px; left: 70px; right: 70px; text-align: center; font-family: "Oswald", sans-serif;
+                   font-size: 74px; font-weight: 700; color: #fff; text-transform: uppercase; line-height: 1; }
+  .signs .grid { position: absolute; top: 300px; left: 60px; right: 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .signs .cell { padding: 34px 30px; border: 2px solid rgba(245,197,24,.45); border-radius: 26px; min-height: 380px; background: rgba(255,255,255,.03); }
+  .signs .sym { font-size: 70px; color: var(--pop); line-height: 1; }
+  .signs .sn { margin-top: 14px; font-family: "Oswald", sans-serif; font-size: 46px; font-weight: 700; color: var(--pop); letter-spacing: .06em; text-transform: uppercase; }
+  .signs .st { margin-top: 14px; font-size: 42px; line-height: 1.25; color: #fff; }
+
+  /* ---------- tier list ---------- */
+  .tier { background: #121214; }
+  .tier .ttitle { position: absolute; top: 100px; left: 60px; right: 60px; font-family: "Oswald", sans-serif; font-size: 72px;
+                  font-weight: 700; color: #fff; text-transform: uppercase; line-height: 1; }
+  .tier .rows { position: absolute; top: 250px; left: 60px; right: 60px; display: flex; flex-direction: column; gap: 14px; }
+  .tier .row { display: flex; min-height: 200px; background: #1f1f23; }
+  .tier .lab { flex: 0 0 200px; display: flex; align-items: center; justify-content: center; font-family: "Oswald", sans-serif;
+               font-size: 110px; font-weight: 700; color: #111; }
+  .tier .its { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 20px 26px; }
+  .tier .it { padding: 18px 26px; background: #2e2e34; border-radius: 14px; color: #fff; font-size: 40px; font-weight: 700; }
+
+  /* ---------- tabloid ---------- */
+  .tab .dots { top: 12px; }
+  .tab .bg { top: 360px; filter: contrast(1.1) saturate(1.05); }
+  .tab .paper { position: absolute; top: 0; left: 0; right: 0; height: 360px; background: #f4f1ea; }
+  .tab .mast { position: absolute; top: 0; left: 0; right: 0; height: 150px; padding-top: 40px; background: #d0021b; color: #fff; display: flex;
+               align-items: center; justify-content: center; font-family: "Oswald", sans-serif; font-size: 92px; font-weight: 700; letter-spacing: .02em; }
+  .tab .dl { position: absolute; top: 162px; left: 50px; right: 50px; display: flex; justify-content: space-between; font-size: 24px;
+             font-weight: 700; color: #333; letter-spacing: .12em; border-bottom: 3px solid #111; padding-bottom: 8px; }
+  .tab .hl { position: absolute; top: 212px; left: 50px; right: 50px; font-family: "Oswald", sans-serif; font-size: 66px; font-weight: 700;
+             line-height: .98; color: #111; text-transform: uppercase; }
+  .tab .subbox { position: absolute; left: 50px; right: 50px; bottom: 120px; padding: 26px 34px; background: #ffe600; color: #111;
+                 font-size: 40px; font-weight: 800; line-height: 1.2; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+
+  /* ---------- mission failed ---------- */
+  .failed { background: radial-gradient(900px 700px at 50% 40%, #3a0a0f, #070507 70%); }
+  .failed .stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                   text-align: center; padding: 0 80px; }
+  .failed .big { font-family: "Oswald", sans-serif; font-size: 150px; font-weight: 700; line-height: .95; color: #ff2b3a;
+                 text-transform: uppercase; text-shadow: 0 6px 0 #000, 0 0 50px rgba(255,43,58,.35); }
+  .failed .reason { margin-top: 40px; font-size: 48px; font-weight: 700; color: #fff; line-height: 1.2; }
+  .failed .cta { margin-top: 80px; font-size: 36px; font-weight: 600; color: rgba(255,255,255,.85); }
+
+  /* ---------- card trick ---------- */
+  .trick { background: radial-gradient(1000px 800px at 50% 45%, #0f3d26, #04140c 75%); }
+  .trick .tline { position: absolute; top: 120px; left: 70px; right: 70px; text-align: center; color: #fff; font-size: 60px;
+                  font-weight: 800; line-height: 1.12; }
+  .trick .cards { position: absolute; top: 400px; left: 60px; right: 60px; display: flex; flex-wrap: wrap; justify-content: center; gap: 34px; }
+  .trick .pc { width: 250px; height: 350px; background: #fff; border-radius: 22px; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+               position: relative; font-family: Georgia, serif; }
+  .trick .pc .r { position: absolute; top: 14px; left: 20px; font-size: 64px; font-weight: 700; line-height: 1; text-align: center; }
+  .trick .pc .r i { display: block; font-style: normal; font-size: 46px; }
+  .trick .pc .mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 150px; }
+  .trick .red { color: #d0021b; } .trick .blk { color: #111; }
+  .trick .hint { position: absolute; bottom: 140px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.7); font-size: 32px; letter-spacing: .2em; }
 </style>
 </head>
 <body>
@@ -537,6 +612,90 @@
     {% for it in c["items"] %}<div class="item {{ 'sel' if loop.first else '' }}"><div class="glyph">{{ it.glyph }}</div>
       <div class="iname">{{ it.name }}</div><div class="idesc">{{ it.desc }}</div></div>{% endfor %}
   </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "pov" %}
+<div class="slide pov {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="shade"></div>
+  <div class="povtext balance"><b>POV:</b> {{ c.pov }}</div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "groupchat" %}
+<div class="slide gc">
+  {{ dots() }}
+  <div class="gtop"><div class="gav">{% for col in ["#5e5ce6","#ff9f0a","#30d158","#ff375f"] %}<i style="background:{{ col }}">{{ "BMJS"[loop.index0] }}</i>{% endfor %}</div>
+    <div class="gname">{{ c.name }} &rsaquo;</div></div>
+  <div class="msgs">
+    {% set ns = namespace(prev="") %}
+    {% for m in c.messages %}{% set me = (m["from"] or "") | lower == "me" %}
+      {% if not me and m["from"] != ns.prev %}<div class="from">{{ m["from"] }}</div>{% endif %}
+      <div class="m {{ 'me' if me else 'them' }}">{{ m.text }}</div>{% set ns.prev = m["from"] %}
+    {% endfor %}
+  </div>
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "starsigns" %}
+<div class="slide signs">
+  {{ dots() }}
+  <div class="stitle balance">{{ c.title }}</div>
+  <div class="grid">
+    {% set zs = {"aries":"♈","taurus":"♉","gemini":"♊","cancer":"♋","leo":"♌","virgo":"♍","libra":"♎","scorpio":"♏","sagittarius":"♐","capricorn":"♑","aquarius":"♒","pisces":"♓"} %}
+    {% for x in c.signs %}<div class="cell"><div class="sym">{{ zs.get((x.sign or "") | lower, "✦") }}&#xFE0E;</div><div class="sn">{{ x.sign }}</div><div class="st">{{ x.text }}</div></div>{% endfor %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "tierlist" %}
+<div class="slide tier">
+  {{ dots() }}
+  <div class="ttitle balance">{{ c.title }}</div>
+  <div class="rows">
+    {% for k, col in [("S","#ff7f7f"),("A","#ffbf7f"),("B","#ffdf7f"),("C","#bfff7f")] %}
+    <div class="row"><div class="lab" style="background:{{ col }}">{{ k }}</div>
+      <div class="its">{% for it in (c.tiers or {}).get(k, []) %}<div class="it">{{ it }}</div>{% endfor %}</div></div>
+    {% endfor %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "headline" %}
+<div class="slide tab {{ treat }}">
+  {{ dots() }}
+  <div class="bg" style="background-image:url('{{ photo }}')"></div>
+  <div class="paper"></div>
+  <div class="mast">{{ c.masthead }}</div>
+  <div class="dl"><span>{{ c.dateline }}</span><span>EXCLUSIVE</span></div>
+  <div class="hl balance">{{ c.headline }}</div>
+  {% if c.sub %}<div class="subbox balance">{{ c.sub }}</div>{% endif %}
+  <div class="age">18+</div>
+</div>
+
+{% elif fmt == "failed" %}
+<div class="slide failed">
+  {{ dots() }}
+  <div class="stack">
+    <div class="big">Mission<br>failed</div>
+    <div class="reason balance">{{ c.reason }}</div>
+    {% if c.cta %}<div class="cta balance">{{ c.cta }}</div>{% endif %}
+  </div>
+  <div class="mark">{{ brand }}</div><div class="age">18+</div>
+</div>
+
+{% elif fmt == "pickcard" or fmt == "cardgone" %}
+<div class="slide trick">
+  {{ dots() }}
+  <div class="tline balance">{{ c.line }}</div>
+  <div class="cards">
+    {% for r, su in c.cards %}{% set col = 'red' if su in '♥♦' else 'blk' %}
+    <div class="pc {{ col }}"><div class="r">{{ r }}<i>{{ su }}&#xFE0E;</i></div><div class="mid">{{ su }}&#xFE0E;</div></div>
+    {% endfor %}
+  </div>
+  <div class="hint">{{ 'REMEMBER IT. SWIPE.' if fmt == 'pickcard' else 'CHECK AGAIN.' }}</div>
   <div class="mark">{{ brand }}</div><div class="age">18+</div>
 </div>
 

@@ -58,21 +58,41 @@ def _boldtail(text: str, query: str):
 _env.filters["boldtail"] = _boldtail
 # How many photos each slide type uses.
 PHOTO_COUNT = {"mission": 1, "lockscreen": 1, "objectives": 1, "bubbles": 1, "caption": 1, "loading": 1, "call": 1,
-               "achievement": 1, "countdown": 1, "map": 1, "calendar": 1, "ticket": 1, "film": 1, "polaroid": 2}
+               "achievement": 1, "countdown": 1, "map": 1, "calendar": 1, "ticket": 1, "film": 1, "polaroid": 2, "pov": 1, "headline": 1}
 PHOTO_SLIDES = set(PHOTO_COUNT)
 COVER_POOL = ["lockscreen", "mission", "tweet", "call", "loading", "map", "bubbles", "caption", "tarot", "achievement",
-              "countdown", "notes", "calendar", "ticket", "search", "voicenote", "film", "polaroid"]
+              "countdown", "notes", "calendar", "ticket", "search", "voicenote", "film", "polaroid",
+              "pov", "groupchat", "starsigns", "tierlist", "headline", "failed", "pickcard"]
+# Strong new hooks get picked as the cover more often.
+COVER_WEIGHT = {"pov": 3, "groupchat": 3, "headline": 3, "pickcard": 3, "failed": 2, "starsigns": 2, "tierlist": 2,
+                "lockscreen": 2, "search": 2, "film": 2}
 BODY_POOL = ["mission", "lockscreen", "objectives", "tweet", "bubbles", "call", "map", "notes", "achievement", "tarot",
-             "loading", "caption", "calendar", "ticket", "search", "voicenote", "film", "polaroid"]
+             "loading", "caption", "calendar", "ticket", "search", "voicenote", "film", "polaroid",
+             "pov", "groupchat", "starsigns", "tierlist", "headline", "pickcard"]
 # A slide that suits a mission gets pulled in most of the time, so missions feel different from each other.
 SIGNATURE = {"The Invite": "calendar", "Get Ready": "notes", "Get to Park Lane": "map", "Enter the Labyrinth": "ticket",
-             "The Reading": "tarot", "Find the Table": "film", "The Final Table": "achievement",
-             "The World Is Yours": "polaroid", "Convince the Group Chat": "voicenote", "The Magician's Trick": "search",
-             "Read the Room": "film", "The Prize Piece": "achievement", "Beat the Price": "search", "The Lounge": "ticket"}
+             "The Reading": "starsigns", "Find the Table": "film", "The Final Table": "achievement",
+             "The World Is Yours": "polaroid", "Convince the Group Chat": "groupchat", "The Magician's Trick": "pickcard",
+             "Read the Room": "tierlist", "The Prize Piece": "achievement", "Beat the Price": "search", "The Lounge": "ticket"}
 # The phone clock moves through the night as the missions do. A running easter egg.
 MISSION_CLOCK = {"The Invite": "12:41", "Get Ready": "17:52", "Get to Park Lane": "18:47", "Enter the Labyrinth": "19:03",
                  "The Reading": "19:26", "Find the Table": "20:00", "The Final Table": "22:31", "The World Is Yours": "23:58"}
 FOCUS = ["50% 50%", "35% 45%", "65% 40%", "50% 30%", "40% 65%", "60% 60%"]
+# The comedy engine behind each post. Code picks one the last few posts did not use.
+ANGLES = [
+    "ESCALATION: each slide raises the stakes until the last one is absurd.",
+    "PLOT TWIST: the first slides set up an expectation, the last story slide flips it.",
+    "BRO VS THE NIGHT: Bro, the friend who always nearly bails, narrates and gets it slightly wrong.",
+    "MUM FINDS OUT: a parent slowly realises where you are going on the 15th. Wholesome, not mean.",
+    "OVERHEARD: lines people will say at the night, each funnier than the last.",
+    "THE MAGICIAN IS ON ANOTHER LEVEL: something small and impossible keeps happening.",
+    "THE TAROT READER KNEW: her prediction from an earlier slide comes true.",
+    "EXCUSES: everyone's excuse for not coming, ranked, then destroyed.",
+    "MAIN CHARACTER: you, walking into Park Lane like the film is about you.",
+    "LONDON SPECIFIC: TfL, rain, the Central line, Uber surge, Pret, a Mayfair doorman. Very British, very real.",
+    "GROUP CHAT CHAOS: the chat arguing, someone leaving it on read, a plot to get Bro there.",
+    "DEALER'S POV: the night seen by the dealer, dry and unbothered.",
+]
 DEFAULT_TAGS = ["#TheLabyrinth", "#MayfairPokerNight", "#Mayfair", "#LondonEvents", "#PokerNight"]
 
 
@@ -174,7 +194,7 @@ def plan_post(cfg: dict, phase: dict, history: list[dict], mission: dict, rng: r
     if history:
         recent_covers |= set(history[0].get("structure") or [])  # and nothing that was anywhere in the last post
     covers = [c for c in COVER_POOL if c not in recent_covers] or COVER_POOL
-    cover = rng.choice(covers)
+    cover = rng.choices(covers, weights=[COVER_WEIGHT.get(c, 1) for c in covers])[0]
     structure = [cover]
     if n > 1:
         last_types = set(history[0].get("structure") or []) if history else set()
@@ -193,17 +213,26 @@ def plan_post(cfg: dict, phase: dict, history: list[dict], mission: dict, rng: r
                 body.append(t)
         rng.shuffle(body)
         last_end = (history[0].get("structure") or [""])[-1] if history else ""
-        ends = ["passed", "countdown", "tweet", "objectives"]
-        end_weights = [1 if last_end == "passed" else 5, 2, 2, 1]
+        ends = ["passed", "countdown", "tweet", "objectives", "failed"]
+        end_weights = [1 if last_end == "passed" else 5, 2, 2, 1, 0.3 if last_end == "failed" else 1]
         end = rng.choices(ends, weights=end_weights)[0]
         if end in body or end == cover:
             end = "passed"
         structure += body[: n - 2] + [end]
+    # The card trick is two slides: pick a card, then it is gone. It always comes as a pair.
+    if "pickcard" in structure:
+        k = structure.index("pickcard")
+        if len(structure) == 1:
+            structure.append("passed")
+        structure.insert(k + 1, "cardgone")
 
     recent_acc = [h.get("accent") for h in history[:2]]
     accents = [a for a in v.get("accents", ["#ff2d87"]) if a not in recent_acc] or v.get("accents", ["#ff2d87"])
     treats = [t for t in v.get("treatments", [""]) if not history or t != history[0].get("treatment")]
+    recent_angles = {h.get("angle") for h in history[:5]}
+    angle = rng.choice([a for a in ANGLES if a not in recent_angles] or ANGLES)
     return {
+        "angle": angle,
         "structure": structure,
         "accent": rng.choice(accents),
         "treatment": rng.choice(treats or [""]),
@@ -215,7 +244,8 @@ def list_photos(cfg: dict) -> list[Path]:
     d = ROOT / cfg.get("photo_dir", "event_photos")
     if not d.exists():
         return []
-    return sorted(p for p in d.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
+    skip = set(cfg.get("skip_photos") or [])
+    return sorted(p for p in d.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and p.name not in skip)
 
 
 def pick_photos(cfg: dict, history: list[dict], n: int) -> list[Path]:
@@ -243,7 +273,7 @@ SLIDE_SPECS = {
     "mission": '{"type": "mission", "title": "<max 5 words, the mission name or a twist on it>", '
                '"lines": "<max 18 words: the briefing, what you have to do>", "reward": "<max 8 words, playful in-game reward>"}',
     "lockscreen": '{"type": "lockscreen", "notifications": [{"kind": "contact", "title": "<a first name, or Bro, Mum, The group chat>", '
-                  '"text": "<max 9 words>", "ago": "2m ago"}, {"kind": "app", "title": "Phisify Events", "text": "<max 14 words>", "ago": "now"}]}',
+                  '"text": "<max 9 words>", "ago": "2m ago"}, {"kind": "app", "title": "Phisify Events", "text": "<max 14 words, in-world game notification, never an advert>", "ago": "now"}]}',
     "objectives": '{"type": "objectives", "items": [{"text": "<max 8 words>", "done": true}, {"text": "<max 8 words>", "done": false}]}  '
                   '(2 to 4 items, the first ones done, the last one or two not done yet)',
     "tweet": '{"type": "tweet", "text": "<max 18 words, one line people would screenshot, posted by @phisify>"}',
@@ -277,17 +307,44 @@ SLIDE_SPECS = {
              'The Chariot, Strength, The Lovers is NOT allowed, The World, The Empress, The Emperor, The Hermit>", '
              '"numeral": "<its roman numeral>", "symbol": "<one of: ✦ ☾ ★ ◆ ♠ ∞>", '
              '"reading": "<max 16 words, what the card says about your night>"}',
+    "pov": '{"type": "pov", "pov": "<max 12 words, lowercase, what comes after POV:, a scene people instantly picture>"}  '
+           '(huge meme text over the photo)',
+    "groupchat": '{"type": "groupchat", "name": "<group chat name, max 4 words, lowercase, funny>", '
+                 '"messages": [{"from": "<first name, Bro, or me>", "text": "<max 10 words, lowercase>"}, ...]}  '
+                 '(4 to 6 messages, real group chat energy, overlapping voices, a punchline at the end; "me" is you)',
+    "starsigns": '{"type": "starsigns", "title": "<max 6 words, e.g. the signs at the labyrinth>", '
+                 '"signs": [{"sign": "<zodiac sign>", "text": "<max 9 words>"}, ... 4 total]}  '
+                 '(four different signs, each a sharp, relatable roast of how they act on the night)',
+    "tierlist": '{"type": "tierlist", "title": "<max 6 words>", "tiers": {"S": ["<max 3 words>"], "A": ["..."], '
+                '"B": ["..."], "C": ["..."]}}  (1 or 2 items per tier; things about the night, the C tier is the punchline)',
+    "headline": '{"type": "headline", "headline": "<max 8 words, tabloid front page, all caps energy, about the night>", '
+                '"sub": "<max 14 words, the sub-headline, deadpan>"}  (a fake tabloid front page over the photo; '
+                'never about real people, crime or money)',
+    "failed": '{"type": "failed", "reason": "<max 10 words, the funny way you failed, e.g. you stayed in. again.>"}  '
+              '(a big MISSION FAILED screen; it is the twist, the retry line is added by code)',
+    "pickcard": '{"type": "pickcard", "line": "<max 8 words, the magician asks you to pick a card and remember it>"}  '
+                '(six playing cards are drawn by code; the NEXT slide is cardgone)',
+    "cardgone": '{"type": "cardgone", "line": "<max 10 words, the magician removed your card, smug and short>"}  '
+                '(five cards drawn by code; the trick works on everyone, so speak to the viewer directly)',
 }
 
 WRITE_SYSTEM = """You write Instagram carousels for THE LABYRINTH, a poker night in Mayfair, told like a video-game mission chain.
 The night is the game. Each post is ONE MISSION: a short scene from the night, slide by slide, in a game voice.
 Think open-world crime-game missions crossed with London streetwear brand Cernucci: cocky, funny, British, very online.
 
-Voice:
-- Lock screen texts sound like real friends: lowercase, short, no full stops needed.
+What makes a post good (this is the bar, posts that miss it are boring):
+- Every slide earns the swipe. Slide 1 is a hook, the middle slides build, the last story slide is the payoff.
+- Be specific. "half the chat said yes" is dry. "bro has left the chat 3 times and rejoined twice" is a picture.
+  Specific beats vague every time: names, times on the night, the dealer's face, the Uber, the rain, the doorman.
+- Write like a funny friend, not a brand. Lowercase for chat, texts and POV. No marketing words: never
+  "exclusive experience", "unforgettable", "don't miss", "secure your seat", "join us", "elevate".
+- Story slides stay in-world. NO deadlines, prices or "link in bio" on story slides: code adds the call to action
+  on the final slide and in the caption. A notification from Phisify Events is in-world too
+  (e.g. "mission 04 unlocked. the tarot reader has already seen you"), never an advert.
+- One clear joke per slide. If a line would not make a friend reply "lmaooo", rewrite it.
+- Characters you can use and grow: Bro (always nearly bails), Mum, the group chat, the magician (impossible, smug),
+  the tarot reader (always right), the dealer (dry, unbothered), the doorman.
 - Tweets are one sharp line people would screenshot (e.g. "nobody remembers the nights they stayed in").
-- Mission titles are punchy and in-world ("Find the Table", "Get to Park Lane").
-- The carousel should read as one little story from first slide to last.
 
 Hard rules:
 - Only state facts that are in FACTS. Never invent prices, dates, times, numbers, names, guests, sponsors or a dress code.
@@ -313,7 +370,9 @@ Variety and hooks:
   tarot reader), or a subtle hint at a mission still to come. Keep it subtle. Describe it in "easter_egg".
 
 Also write:
-- "caption_line": 1 or 2 short lines for under the post, same voice, max 25 words. No hashtags, no link.
+- "caption_line": 1 or 2 short lines for under the post, same voice, max 25 words. It adds a new joke or a question
+  that makes people comment or tag a friend (e.g. "tag the bro who always says maybe"). No dates, prices, deadlines,
+  hashtags or link: code adds those.
 - "alt": max 15 words, a plain description of the first slide for accessibility.
 - "easter_egg": one sentence saying what you planted and what it refers to.
 
@@ -336,7 +395,7 @@ the slide order and types. Return the complete corrected JSON only, same fields.
 
 
 def _user_blocks(cfg: dict, phase: dict, idx: int, mission: dict, structure: list[str], photos: list[Path],
-                 history: list[dict]) -> list:
+                 history: list[dict], angle: str = "") -> list:
     recent = [h.get("summary", "") for h in history[:12] if h.get("summary")]
     eggs = [h.get("easter_egg", "") for h in history[:15] if h.get("easter_egg")]
     specs = "\n".join(f"Slide {i + 1}: {SLIDE_SPECS[t]}" for i, t in enumerate(structure))
@@ -346,6 +405,7 @@ def _user_blocks(cfg: dict, phase: dict, idx: int, mission: dict, structure: lis
         f"PHASE: {phase['name']}\nGOAL OF THIS WEEK'S POSTS: {phase['goal']}\n\n"
         f"WRITE EXACTLY {len(structure)} SLIDE{'S' if len(structure) > 1 else ''}, in this order:\n{specs}\n\n"
         f"FACTS:\n{yaml.safe_dump(cfg['facts'], allow_unicode=True, sort_keys=False)}\n"
+        f"CREATIVE ANGLE FOR THIS POST: {angle}\n\n"
         f"RECENT POSTS (newest first, do not repeat):\n{json.dumps(recent, ensure_ascii=False)}\n\n"
         f"EASTER EGGS SO FAR (build on these):\n{json.dumps(eggs, ensure_ascii=False)}\n"
     )
@@ -403,12 +463,27 @@ def slide_texts(s: dict) -> list[str]:
         return [s.get("title", ""), s.get("desc", "")]
     if t == "tarot":
         return [s.get("card", ""), s.get("reading", "")]
+    if t == "pov":
+        return [s.get("pov", "")]
+    if t == "groupchat":
+        return [s.get("name", "")] + [m.get("text", "") for m in s.get("messages", [])]
+    if t == "starsigns":
+        return [s.get("title", "")] + [x.get("sign", "") + " " + x.get("text", "") for x in s.get("signs", [])]
+    if t == "tierlist":
+        return [s.get("title", "")] + [i for v in (s.get("tiers") or {}).values() for i in (v or [])]
+    if t == "headline":
+        return [s.get("headline", ""), s.get("sub", "")]
+    if t == "failed":
+        return [s.get("reason", "")]
+    if t in ("pickcard", "cardgone"):
+        return [s.get("line", "")]
     return []
 
 
 def allowed_numbers(cfg: dict) -> set[str]:
     blob = yaml.safe_dump(cfg["facts"], allow_unicode=True) + " " + json.dumps(cfg.get("phases", []))
-    return set(re.findall(r"\d+", blob.replace(",", ""))) | {"18", "1"}
+    missions = {f"{i:02d}" for i in range(1, len(cfg.get("missions", [])) + 1)} | {str(i) for i in range(1, 15)}
+    return set(re.findall(r"\d+", blob.replace(",", ""))) | {"18", "1"} | missions
 
 
 def hard_issues(cfg: dict, structure: list[str], c: dict) -> list[str]:
@@ -431,7 +506,9 @@ def hard_issues(cfg: dict, structure: list[str], c: dict) -> list[str]:
                     "notes": ["title", "items"], "calendar": ["note"], "ticket": ["note"],
                     "search": ["query", "suggestions"], "voicenote": ["sender", "transcript"], "film": ["line"],
                     "polaroid": ["captions"],
-                    "achievement": ["title", "desc"], "tarot": ["card", "reading"]}
+                    "achievement": ["title", "desc"], "tarot": ["card", "reading"], "pov": ["pov"],
+                    "groupchat": ["name", "messages"], "starsigns": ["title", "signs"], "tierlist": ["title", "tiers"],
+                    "headline": ["headline"], "failed": ["reason"], "pickcard": ["line"], "cardgone": ["line"]}
         for field in required.get(want, []):
             if not s.get(field):
                 issues.append(f"slide {i}: {want} needs {field}")
@@ -443,10 +520,27 @@ def hard_issues(cfg: dict, structure: list[str], c: dict) -> list[str]:
             issues.append(f"slide {i}: polaroid needs exactly 2 captions")
         if want == "notes" and not 3 <= len(s.get("items", [])) <= 5:
             issues.append(f"slide {i}: notes needs 3 to 5 items")
+        if want == "groupchat" and not 4 <= len(s.get("messages", [])) <= 6:
+            issues.append(f"slide {i}: groupchat needs 4 to 6 messages")
+        if want == "starsigns" and len(s.get("signs", [])) != 4:
+            issues.append(f"slide {i}: starsigns needs exactly 4 signs")
+        if want == "tierlist" and sorted((s.get("tiers") or {}).keys()) != ["A", "B", "C", "S"]:
+            issues.append(f"slide {i}: tierlist needs tiers S, A, B and C")
         if want == "tarot" and any(bad in s.get("card", "").lower() for bad in ("lovers", "death", "devil")):
             issues.append(f"slide {i}: pick a different tarot card")
     if not c.get("caption_line"):
         issues.append("missing caption_line")
+    ad_words = ("link in bio", "secure your", "don't miss", "dont miss", "unforgettable", "exclusive experience", "elevate",
+                "join us", "seats close", "close 9", "book now", "get your ticket")
+    for i, s in enumerate(slides, 1):
+        if s.get("type") in ("countdown", "ticket", "calendar"):
+            continue
+        for t in slide_texts(s):
+            if any(w in t.lower() for w in ad_words):
+                issues.append(f'slide {i} sounds like an advert, keep it in-world (code adds the CTA): "{t}"')
+    cap = c.get("caption_line", "").lower()
+    if any(w in cap for w in ad_words + ("december", "£")):
+        issues.append(f'caption_line repeats the CTA, dates or prices (code adds those): "{c.get("caption_line")}"')
     allowed = allowed_numbers(cfg)
     texts = [t for s in slides for t in slide_texts(s)] + [c.get("caption_line", "")]
     for t in texts:
@@ -472,9 +566,9 @@ def _clean(obj):
     return obj
 
 
-def write_and_check(cfg, phase, idx, mission, structure, photos, history) -> tuple[dict | None, list[str]]:
-    content = _clean(complete_json(WRITE_SYSTEM, _user_blocks(cfg, phase, idx, mission, structure, photos, history),
-                                   max_tokens=2000))
+def write_and_check(cfg, phase, idx, mission, structure, photos, history, angle="") -> tuple[dict | None, list[str]]:
+    content = _clean(complete_json(WRITE_SYSTEM, _user_blocks(cfg, phase, idx, mission, structure, photos, history, angle),
+                                   max_tokens=2500))
     facts = yaml.safe_dump(cfg["facts"], allow_unicode=True)
     issues: list[str] = []
     for attempt in range(2):
@@ -542,6 +636,14 @@ def build_pages(cfg, phase, idx, mission, structure, content, photos, now, plan:
         elif t == "ticket":
             c.update(event_title=facts["name"], date=facts.get("date_short", "") + ".26", doors="19:00",
                      where=facts.get("area", "").split(",")[0], kind="PLAYER" if phase["name"] == "ticket_push" else "LOUNGE")
+        elif t == "pickcard":
+            c["cards"] = [("K", "♠"), ("Q", "♥"), ("J", "♣"), ("K", "♦"), ("Q", "♠"), ("J", "♥")]
+        elif t == "cardgone":
+            c["cards"] = [("K", "♣"), ("Q", "♦"), ("J", "♠"), ("K", "♥"), ("Q", "♣")]
+        elif t == "failed":
+            c["cta"] = "Retry? " + countdown_line(cfg, phase, now) + " Link in bio."
+        elif t == "headline":
+            c.update(masthead="THE PARK LANE POST", dateline=now.strftime("%A %-d %B %Y").upper())
         elif t == "voicenote":
             c.update(duration=f"0:{seed_rng.randint(6, 29):02d}", wave=[seed_rng.randint(18, 100) for _ in range(28)])
         crop = (plan.get("crops") or [{}] * len(structure))[i - 1] if i - 1 < len(plan.get("crops") or []) else {}
@@ -607,14 +709,15 @@ def run_event(dry_run: bool | None = None, out_dir: Path | None = None, now: dat
             log.warning("no photos in %s, using text-only slides", cfg.get("photo_dir"))
             structure = plan["structure"] = ["tweet", "passed"]
         log.info("event plan: %s %s %s %s", mission["title"], structure, plan["accent"], plan["treatment"] or "plain")
-        content, issues = write_and_check(cfg, phase, idx, mission, structure, photos, history)
+        log.info("event angle: %s", plan["angle"].split(":")[0])
+        content, issues = write_and_check(cfg, phase, idx, mission, structure, photos, history, plan["angle"])
         if content is not None:
             break
         log.info("event attempt %d rejected, retrying with a new plan: %s", attempt + 1, issues)
     run_id = now.strftime("%Y%m%d-%H%M%S") + "-ev-" + uuid.uuid4().hex[:6]
     base = {"branch": "event", "phase": phase["name"], "mission_index": idx, "mission": mission["title"],
             "structure": structure, "photos": [p.name for p in photos], "accent": plan["accent"],
-            "treatment": plan["treatment"]}
+            "treatment": plan["treatment"], "angle": plan["angle"]}
     title = f"[{'side ' if mission.get('kind') == 'side' else ''}mission {idx + 1:02d}] {mission['title']}"
     if content is None:
         log.info("event carousel rejected: %s", issues)
